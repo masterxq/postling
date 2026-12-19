@@ -6,7 +6,19 @@ set(BINDIR ${CMAKE_INSTALL_PREFIX}/${KDE_INSTALL_BINDIR})
 foreach(file io.github.masterxq.Postling1.service io.github.masterxq.postling.service postlingd.service io.github.masterxq.postlingd.desktop)
     configure_file(${file}.in ${file} @ONLY)
 endforeach()
-install(FILES io.github.masterxq.postling.desktop ${CMAKE_CURRENT_BINARY_DIR}/io.github.masterxq.postlingd.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+if(LINAUTO)
+    # The launcher entry announces the inboxes to the car: its only group
+    # gets the keys of linauto, and the bus name for the car starts the service.
+    file(READ io.github.masterxq.postling.desktop POSTLING_DESKTOP)
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/io.github.masterxq.postling.desktop
+        "${POSTLING_DESKTOP}X-Linauto-Car=template\nX-Linauto-BusName=io.github.masterxq.Postling.Car\nX-Linauto-Api=1\nX-Linauto-Categories=messaging;\n")
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.masterxq.postling.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+    configure_file(io.github.masterxq.Postling.Car.service.in io.github.masterxq.Postling.Car.service @ONLY)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.masterxq.Postling.Car.service DESTINATION ${KDE_INSTALL_DBUSSERVICEDIR})
+else()
+    install(FILES io.github.masterxq.postling.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+endif()
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.masterxq.postlingd.desktop DESTINATION ${KDE_INSTALL_APPDIR})
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.masterxq.Postling1.service ${CMAKE_CURRENT_BINARY_DIR}/io.github.masterxq.postling.service
     DESTINATION ${KDE_INSTALL_DBUSSERVICEDIR})
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/postlingd.service DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR})

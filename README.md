@@ -44,12 +44,15 @@ A mail application for phones running Plasma Mobile: IMAP and SMTP, several acco
   Postling does not run on a stock distribution.
 - Optional, with `-DTUXLING=ON`: lull, and a Kirigami with `Kirigami.BackNavigation` for the system-wide back
   control. Without it Postling fetches by timer and goes back with the button of the page.
+- With `-DLINAUTO=ON` (the default; `-DLINAUTO=OFF` builds without): `liblinauto-car`, a small static library of
+  [linauto](https://github.com/masterxq/linauto). The service then shows the inboxes on a car display
+  (`org.linauto.CarApp1`): the newest messages, a message to read, mark as read.
 
 Packages for Debian testing (arm64) are in the APT registry `codeberg.org/tuxling`.
 
 ## Building
 
-    cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr [-DTUXLING=ON] && ninja -C build && ctest --test-dir build
+    cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr [-DTUXLING=ON] [-DLINAUTO=OFF] && ninja -C build && ctest --test-dir build
 
 The tests of the synchronisation (`imapruntest`) start a Dovecot and an SMTP sink on the loopback interface
 (`autotests/mailserver.py`, `autotests/smtpsink.py`); they need root and Dovecot and are skipped without.

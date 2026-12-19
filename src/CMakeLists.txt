@@ -36,6 +36,11 @@ endif()
 
 add_executable(postlingd daemon/main.cpp)
 target_link_libraries(postlingd PRIVATE postlingd-core)
+if(LINAUTO)
+    target_sources(postlingd PRIVATE daemon/carapp.cpp)
+    target_link_libraries(postlingd PRIVATE Linauto::Car)
+    target_compile_definitions(postlingd PRIVATE LINAUTO)
+endif()
 install(TARGETS postlingd DESTINATION ${KDE_INSTALL_LIBEXECDIR})
 
 # For development: one synchronisation of one server into a database.

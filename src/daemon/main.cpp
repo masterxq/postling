@@ -3,6 +3,9 @@
 
 #include "idlewatch.h"
 #include "accounts.h"
+#ifdef LINAUTO
+#include "carapp.h"
+#endif
 #include "engine.h"
 #include "schema.h"
 #include "notifier.h"
@@ -57,5 +60,12 @@ int main(int argc, char **argv)
     if (!service.start()) {
         return 1;
     }
+#ifdef LINAUTO
+    // The inboxes for a car display; called only while a car is connected.
+    CarApp car(store, engine);
+    if (!car.start()) {
+        std::fprintf(stderr, "postlingd: the bus name for the car is taken\n");
+    }
+#endif
     return app.exec();
 }

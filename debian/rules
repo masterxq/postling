@@ -12,11 +12,20 @@ else
 TESTING := ON
 endif
 
+# The inboxes on a car display (LINAUTO): liblinauto-car-dev comes from the
+# tuxling registry, which has arm64 only.
+DEB_HOST_ARCH ?= $(shell dpkg-architecture -qDEB_HOST_ARCH)
+ifeq ($(DEB_HOST_ARCH),arm64)
+LINAUTO := ON
+else
+LINAUTO := OFF
+endif
+
 %:
 	dh $@ --buildsystem=cmake
 
 override_dh_auto_configure:
-	dh_auto_configure -- -DTUXLING=$(TUXLING) -DBUILD_TESTING=$(TESTING)
+	dh_auto_configure -- -DTUXLING=$(TUXLING) -DLINAUTO=$(LINAUTO) -DBUILD_TESTING=$(TESTING)
 
 # The tests that need a mail server skip themselves without root and Dovecot.
 override_dh_auto_test:

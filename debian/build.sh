@@ -69,11 +69,11 @@ if [ -z "$(ls /b/local)" ]; then
 	# The registry is reached over https: certificates first, or apt skips it.
 	apt-get update -qq > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
 	apt-get install -y -qq --no-install-recommends ca-certificates >> /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
-	# Only KIMAP and lull of the registry are needed; everything else comes from Debian.
+	# Only KIMAP, lull and liblinauto-car of the registry are needed; everything else comes from Debian.
 	cp debian/tuxling-registry.asc /usr/share/keyrings/tuxling-registry.asc
 	printf "Types: deb\nURIs: https://codeberg.org/api/packages/tuxling/debian\nSuites: testing\nComponents: main\nSigned-By: /usr/share/keyrings/tuxling-registry.asc\n" \
 		> /etc/apt/sources.list.d/tuxling.sources
-	printf "Package: *\nPin: origin codeberg.org\nPin-Priority: 100\n\nPackage: src:kimap src:lull\nPin: origin codeberg.org\nPin-Priority: 1001\n" > /etc/apt/preferences.d/tuxling
+	printf "Package: *\nPin: origin codeberg.org\nPin-Priority: 100\n\nPackage: src:kimap src:lull src:linauto\nPin: origin codeberg.org\nPin-Priority: 1001\n" > /etc/apt/preferences.d/tuxling
 fi
 apt-get update -qq > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
 apt-get install -y -qq --no-install-recommends build-essential dpkg-dev fakeroot ca-certificates xz-utils >> /tmp/apt.log 2>&1 \

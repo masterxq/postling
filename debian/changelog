@@ -1,3 +1,11 @@
+postling (0.2.0) unstable; urgency=medium
+
+  * The inboxes on a car display through linauto: the newest messages of
+    all inboxes, a message to read, mark as read. A notification leads to
+    its message. Build option LINAUTO, on by default; in the arm64 package.
+
+ -- masterxq <masterxq@users.noreply.github.com>  Sat, 19 Dec 2026 13:00:00 +0100
+
 postling (0.1.0) unstable; urgency=medium
 
   * First version.

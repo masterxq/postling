@@ -1,11 +1,13 @@
 # SPDX-FileCopyrightText: 2026 masterxq
 # SPDX-License-Identifier: BSD-3-Clause
 cmake_minimum_required(VERSION 3.20)
-project(postling LANGUAGES CXX VERSION 0.1.0)
+project(postling LANGUAGES CXX VERSION 0.2.0)
 
 # TUXLING: the build for the tuxling system (lull for background work, the
 # system-wide back navigation of its Kirigami).
 option(TUXLING "Build with the extensions of the tuxling system" OFF)
+# The inboxes on a car display: the service answers org.linauto.CarApp1, the car user interface of linauto draws them.
+option(LINAUTO "Inboxes on a car display through linauto (needs liblinauto-car)" ON)
 
 find_package(ECM 6.0 REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
@@ -26,6 +28,9 @@ find_package(SQLite3 REQUIRED)
 if(TUXLING)
     find_package(LullClient 0.2 REQUIRED)
 endif()
+if(LINAUTO)
+    find_package(LinautoCar 1 REQUIRED)
+endif()
 
 add_subdirectory(src)
 add_subdirectory(data)
@@ -35,4 +40,4 @@ if(BUILD_TESTING)
 endif()
 
 ki18n_install(po)
-message(STATUS "TUXLING: ${TUXLING}")
+message(STATUS "TUXLING: ${TUXLING}, LINAUTO: ${LINAUTO}")
