@@ -1086,3 +1086,37 @@ msgstr[1] "%1 neue Nachrichten"
 msgctxt "@info notification"
 msgid "Message not sent"
 msgstr "Nachricht nicht gesendet"
+
+#, kde-format
+msgctxt "@title the inboxes of all accounts on a car display"
+msgid "Inbox"
+msgstr "Posteingang"
+
+#, kde-format
+msgctxt "@info a message that was not read yet"
+msgid "New mail"
+msgstr "Neue Mail"
+
+#, kde-format
+msgctxt "@info:status a message that was not read yet"
+msgid "New"
+msgstr "Neu"
+
+#, kde-format
+msgctxt "@info %1 sender of a message, %2 date and time, %3 its text"
+msgid "%1, %2\n\n%3"
+msgstr "%1, %2\n\n%3"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Mark as Read"
+msgstr "Als gelesen markieren"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Open on Phone"
+msgstr "Am Telefon öffnen"
+
+#, kde-format
+msgid "Not available"
+msgstr "Nicht verfügbar"
