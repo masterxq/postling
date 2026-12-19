@@ -1,0 +1,14 @@
+# The identity of postlingd towards KOnlineAccounts: the accounts settings
+# offer mail accounts to it and list it as the system service for mail, and
+# its access dialog shows this name. Not an application to start.
+[Desktop Entry]
+Type=Application
+Name=System: Mail
+Name[de]=System: E-Mail
+Comment=Fetches and sends the mail of this device
+Comment[de]=Holt und sendet die E-Mails dieses Geräts
+Icon=io.github.masterxq.postling
+Exec=@LIBEXEC@/postlingd
+NoDisplay=true
+X-KDE-OnlineAccounts-Types=imap,smtp
+X-KDE-OnlineAccounts-Kinds=mail

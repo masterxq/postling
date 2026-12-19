@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 masterxq -->
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f8fb"/>
+      <stop offset="1" stop-color="#dde6ee"/>
+    </linearGradient>
+    <linearGradient id="inside" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8dbdd6"/>
+      <stop offset="1" stop-color="#6fa3bf"/>
+    </linearGradient>
+  </defs>
+  <!-- shadow -->
+  <ellipse cx="64" cy="117" rx="46" ry="5" fill="#000" opacity=".12"/>
+  <!-- open flap, seen from inside -->
+  <path d="M16 62 60 15q4-4 8 0l44 47z" fill="#9cc9e0" stroke="#6fa3bf" stroke-width="1.500" stroke-linejoin="round"/>
+  <!-- inside of the envelope -->
+  <path d="M14 62h100v47q0 6-6 6H20q-6 0-6-6z" fill="url(#inside)"/>
+  <!-- the tuxling: a phone as a penguin, looking out -->
+  <g transform="translate(11.500 16) scale(.875)">
+    <rect x="28" y="8" width="64" height="100" rx="18" fill="#2b313a"/>
+    <rect x="52" y="15" width="16" height="4" rx="2" fill="#0f1216"/>
+    <path d="M38 48C38 32 52 28 60 40 68 28 82 32 82 48v40q0 10-10 10H48q-10 0-10-10z" fill="#f4f8fb"/>
+    <circle cx="51" cy="45" r="3.200" fill="#0f1216"/>
+    <circle cx="69" cy="45" r="3.200" fill="#0f1216"/>
+    <path d="M53 53h14l-7 9z" fill="#e8833a"/>
+  </g>
+  <!-- front of the envelope -->
+  <path d="M14 62 64 96 114 62v47q0 6-6 6H20q-6 0-6-6z" fill="url(#front)"/>
+  <path d="M16.500 113.500 51 87M111.500 113.500 77 87" fill="none" stroke="#c9d5df" stroke-width="1.500" stroke-linecap="round"/>
+  <path d="M14 62 64 96 114 62v47q0 6-6 6H20q-6 0-6-6z" fill="none" stroke="#b9c7d3" stroke-width="1.500" stroke-linejoin="round"/>
+  <!-- flippers holding on to the edge -->
+  <path d="M37 63C29.500 65.500 25.500 74 27.500 84 34.500 83 40 77.500 40 70z" fill="#2b313a"/>
+  <path d="M91 63C98.500 65.500 102.500 74 100.500 84 93.500 83 88 77.500 88 70z" fill="#2b313a"/>
+</svg>

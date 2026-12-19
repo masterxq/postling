@@ -1,0 +1,1103 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the postling package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: postling\n"
+"Report-Msgid-Bugs-To: https://github.com/masterxq/postling/issues\n"
+"POT-Creation-Date: 2026-12-19 08:15+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid "The attachment %1 could not be fetched and was left out."
+msgstr ""
+
+#, kde-format
+msgctxt ""
+"first line of an answer, %1 date and time, %2 who wrote the quoted text"
+msgid "On %1, %2 wrote:"
+msgstr ""
+
+#, kde-format
+msgctxt "line above a forwarded message"
+msgid "-------- Forwarded message --------"
+msgstr ""
+
+#, kde-format
+msgctxt "header line of a forwarded message"
+msgid "Subject: %1"
+msgstr ""
+
+#, kde-format
+msgctxt "header line of a forwarded message"
+msgid "Date: %1"
+msgstr ""
+
+#, kde-format
+msgctxt "header line of a forwarded message"
+msgid "From: %1"
+msgstr ""
+
+#, kde-format
+msgctxt "header line of a forwarded message"
+msgid "To: %1"
+msgstr ""
+
+#, kde-format
+msgctxt "header line of a forwarded message"
+msgid "Cc: %1"
+msgstr ""
+
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid "%1 cannot be read."
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "The message could not be put into the outbox."
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "The draft could not be saved."
+msgstr ""
+
+#, kde-format
+msgctxt "@item mail folder"
+msgid "Inbox"
+msgstr ""
+
+#, kde-format
+msgctxt "@item mail folder"
+msgid "Drafts"
+msgstr ""
+
+#, kde-format
+msgctxt "@item mail folder"
+msgid "Sent"
+msgstr ""
+
+#, kde-format
+msgctxt "@item mail folder"
+msgid "Archive"
+msgstr ""
+
+#, kde-format
+msgctxt "@item mail folder"
+msgid "Spam"
+msgstr ""
+
+#, kde-format
+msgctxt "@item mail folder"
+msgid "Trash"
+msgstr ""
+
+#, kde-format
+msgctxt "@item mail folder"
+msgid "Outbox"
+msgstr ""
+
+#, kde-format
+msgctxt "@info account state"
+msgid "Not allowed to use this account"
+msgstr ""
+
+#, kde-format
+msgctxt "@info account state"
+msgid "Sign-in failed"
+msgstr ""
+
+#, kde-format
+msgctxt "@info account state"
+msgid "Server not reachable"
+msgstr ""
+
+#, kde-format
+msgctxt "@info account state"
+msgid "Synchronisation failed"
+msgstr ""
+
+#, kde-format
+msgctxt "@item the inboxes of all accounts together"
+msgid "All inboxes"
+msgstr ""
+
+#, kde-format
+msgctxt "@title"
+msgid "Postling"
+msgstr ""
+
+#, kde-format
+msgid "Mail"
+msgstr ""
+
+#, kde-format
+msgid "© 2026 masterxq"
+msgstr ""
+
+#, kde-format
+msgctxt "@info:shell"
+msgid "Open the message with this number."
+msgstr ""
+
+#, kde-format
+msgctxt "@item a message without subject"
+msgid "(No subject)"
+msgstr ""
+
+#, kde-format
+msgctxt "date and time of a message, %1 the date, %2 the time"
+msgid "%1, %2"
+msgstr ""
+
+#, kde-format
+msgctxt "@item an attachment without a file name"
+msgid "Attachment"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "The message could not be fetched."
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "The attachment could not be fetched."
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "No application opens this file."
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "The file could not be saved."
+msgstr ""
+
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid "Saved as %1 in the downloads"
+msgstr ""
+
+#, kde-format
+msgctxt ""
+"date without year, as in a message list: day and month, see QLocale::toString"
+msgid "d MMM"
+msgstr ""
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Sender"
+msgstr ""
+
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Name shown to recipients"
+msgstr ""
+
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Answers go to (if not to this address)"
+msgstr ""
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Signature"
+msgstr ""
+
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "Text added below every message"
+msgstr ""
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Folders fetched in the background"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "New mail in it is told about."
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Server and password"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Are kept in the system's online accounts."
+msgstr ""
+
+#, kde-format
+msgctxt "@info %1 is what the user wrote"
+msgid "Not an address: %1"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Send the message without a subject?"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Send the message?"
+msgstr ""
+
+#, kde-format
+msgctxt "@title"
+msgid "New message"
+msgstr ""
+
+#, kde-format
+msgctxt "@title"
+msgid "Forward"
+msgstr ""
+
+#, kde-format
+msgctxt "@title"
+msgid "Draft"
+msgstr ""
+
+#, kde-format
+msgctxt "@title"
+msgid "Reply"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "The message is on its way."
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Saved as a draft."
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Attach a file"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Send"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Save as a draft"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Discard"
+msgstr ""
+
+#, kde-format
+msgctxt "@label:textbox"
+msgid "From"
+msgstr ""
+
+#, kde-format
+msgctxt "@label:textbox"
+msgid "To"
+msgstr ""
+
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Cc"
+msgstr ""
+
+#, kde-format
+msgctxt "@label:textbox"
+msgid "Bcc"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Copies"
+msgstr ""
+
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "Subject"
+msgstr ""
+
+#, kde-format
+msgctxt "@info an attachment being fetched, %1 its name"
+msgid "%1 (fetching…)"
+msgstr ""
+
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "Message"
+msgstr ""
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Attach files"
+msgstr ""
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Send"
+msgstr ""
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Message not sent"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Keep what you wrote as a draft?"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Save draft"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Discard"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Settings"
+msgstr ""
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Move to"
+msgstr ""
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Postling"
+msgstr ""
+
+#, kde-format
+msgctxt "@title the inboxes of all accounts together"
+msgid "All inboxes"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Delete this message?"
+msgid_plural "Delete %1 messages?"
+msgstr[0] ""
+msgstr[1] ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Move this message to spam?"
+msgid_plural "Move %1 messages to spam?"
+msgstr[0] ""
+msgstr[1] ""
+
+#, kde-format
+msgctxt "@info"
+msgid "This account has no archive folder."
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "This account has no spam folder."
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "End selection"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Folders"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Delete"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Archive"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Mark as unread"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Mark as read"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Remove star"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Add star"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Move…"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Spam"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Not spam"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Select all"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Show all messages"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Show unread only"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Search"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Sort by"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inmenu sort messages by"
+msgid "Date"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inmenu sort messages by"
+msgid "Unread first"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inmenu sort messages by"
+msgid "Starred first"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inmenu sort messages by"
+msgid "With attachments first"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inmenu sort messages by"
+msgid "Sender"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inmenu sort messages by"
+msgid "Subject"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inmenu sort order"
+msgid "Reverse order"
+msgstr ""
+
+#, kde-format
+msgctxt "@info:placeholder"
+msgid "Search messages…"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Asking the server…"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "The server was asked"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Also search on the server"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "No mail account yet"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Mail accounts are kept in the system's online accounts."
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Add account"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Search in subject, people and text"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Nothing found"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Nothing unread"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Fetching messages…"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "No messages"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Write"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "More"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Reply"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Reply to all"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Forward"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove star"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Add star"
+msgstr ""
+
+#, kde-format
+msgctxt "@info recipients of a message"
+msgid "to %1"
+msgstr ""
+
+#, kde-format
+msgctxt "@info recipients of a copy of a message"
+msgid "Cc %1"
+msgstr ""
+
+#, kde-format
+msgctxt "@info recipients of a blind copy of a message"
+msgid "Bcc %1"
+msgstr ""
+
+#, kde-format
+msgctxt "@info address replies go to"
+msgid "Reply to %1"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Fetching…"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Save"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Show fewer"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Show %1 more attachment"
+msgid_plural "Show %1 more attachments"
+msgstr[0] ""
+msgstr[1] ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Pictures from the internet were not loaded."
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Load them"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Fetching the text…"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "The text could not be fetched. Is the device online?"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "The text of this message is not on the device yet."
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Fetch the text"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "This message has no text."
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Reply to all"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Forward"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu leave a mailing list"
+msgid "Unsubscribe"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Hide header lines"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Show header lines"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Save as file"
+msgstr ""
+
+#, kde-format
+msgctxt "@title"
+msgid "Settings"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox what a swipe does"
+msgid "Nothing"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox what a swipe does"
+msgid "Mark as read or unread"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox what a swipe does"
+msgid "Add or remove the star"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox what a swipe does"
+msgid "Archive"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox what a swipe does"
+msgid "Delete"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox what a swipe does"
+msgid "Move to spam"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox what a swipe does"
+msgid "Move…"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox what a swipe does"
+msgid "Select"
+msgstr ""
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Accounts"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Add an account"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Accounts are kept in the system's online accounts."
+msgstr ""
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Message list"
+msgstr ""
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show conversations as one entry"
+msgstr ""
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Lines of text shown"
+msgstr ""
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show pictures of the senders"
+msgstr ""
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show stars"
+msgstr ""
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Swipe to the right"
+msgstr ""
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Swipe to the left"
+msgstr ""
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Reading"
+msgstr ""
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Mark a message as read when it is opened"
+msgstr ""
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show messages as designed by the sender"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Otherwise only their text is shown."
+msgstr ""
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Load pictures from the internet"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Senders can see that and when a message was opened. Off: a button in the "
+"message loads them."
+msgstr ""
+
+#, kde-format
+msgctxt "@option:check"
+msgid "After deleting, show the next message"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Otherwise the list."
+msgstr ""
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Ask before deleting"
+msgstr ""
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Ask before moving to spam"
+msgstr ""
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Writing"
+msgstr ""
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "In a reply, the text answered"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Below the reply"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Above the reply"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox"
+msgid "Is left out"
+msgstr ""
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Ask before sending"
+msgstr ""
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Fetching"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Sender, subject and date of all messages are kept on the device. The text is "
+"fetched for recent messages; for older ones when they are opened."
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox keep the text of messages of"
+msgid "The last month"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox keep the text of messages of"
+msgid "The last 3 months"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox keep the text of messages of"
+msgid "The last 6 months"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox keep the text of messages of"
+msgid "The last year"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox keep the text of messages of"
+msgid "The last 3 years"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox keep the text of"
+msgid "All messages"
+msgstr ""
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Keep the text of"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox size limit"
+msgid "32 KiB"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox size limit"
+msgid "256 KiB"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox size limit"
+msgid "1 MiB"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox size limit"
+msgid "5 MiB"
+msgstr ""
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Fetch texts up to"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Longer texts are fetched when the message is opened."
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox size limit"
+msgid "100 MiB"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox size limit"
+msgid "500 MiB"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox size limit"
+msgid "1 GiB"
+msgstr ""
+
+#, kde-format
+msgctxt "@item:inlistbox size limit"
+msgid "4 GiB"
+msgstr ""
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Space for texts and attachments"
+msgstr ""
+
+#, kde-format
+msgctxt "@info %1 is a size"
+msgid ""
+"When it is used up, the oldest texts and attachments are removed from the "
+"device; new mail still arrives. In use: %1"
+msgstr ""
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Fetch less on connections paid by volume"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "Only new messages and short texts, no catching up on old mail."
+msgstr ""
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Notifications"
+msgstr ""
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Tell about new mail"
+msgstr ""
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Only for mail from my contacts"
+msgstr ""
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Quiet time"
+msgstr ""
+
+#, kde-format
+msgctxt "@info"
+msgid "In this time new mail is told about without sound."
+msgstr ""
+
+#, kde-format
+msgctxt "@label quiet time"
+msgid "From"
+msgstr ""
+
+#, kde-format
+msgctxt "@label quiet time"
+msgid "Until"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "About Postling"
+msgstr ""
+
+#, kde-format
+msgctxt "@info a message without subject"
+msgid "(No subject)"
+msgstr ""
+
+#, kde-format
+msgctxt "@info notification on a locked screen"
+msgid "New mail"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Open"
+msgstr ""
+
+#, kde-format
+msgctxt "@info notification"
+msgid "%1 new message"
+msgid_plural "%1 new messages"
+msgstr[0] ""
+msgstr[1] ""
+
+#, kde-format
+msgctxt "@info notification"
+msgid "Message not sent"
+msgstr ""

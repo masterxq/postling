@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=io.github.masterxq.Postling1
+Exec=@LIBEXEC@/postlingd
+SystemdService=postlingd.service

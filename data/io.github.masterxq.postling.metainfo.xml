@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 masterxq -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>io.github.masterxq.postling</id>
+  <name>Postling</name>
+  <summary>Read and write mail</summary>
+  <summary xml:lang="de">E-Mails lesen und schreiben</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.masterxq"><name>masterxq</name></developer>
+  <description>
+    <p>A mail application for phones. It keeps the headers of all messages and the text of the recent ones on the
+    device, fetches in the windows the system gives it and uses the mail accounts of the system's online accounts.</p>
+  </description>
+  <launchable type="desktop-id">io.github.masterxq.postling.desktop</launchable>
+  <url type="homepage">https://github.com/masterxq/postling</url>
+  <categories><category>Network</category><category>Email</category></categories>
+  <content_rating type="oars-1.1"/>
+</component>

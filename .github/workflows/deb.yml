@@ -1,0 +1,62 @@
+# SPDX-FileCopyrightText: 2026 masterxq
+# SPDX-License-Identifier: BSD-3-Clause
+# The Debian packages for arm64, built by debian/build.sh (autotests included)
+# on every push to main, for pull requests and on request (Actions, "Run workflow"): the build
+# for the tuxling system (TUXLING=1: lull, system-wide back navigation) and
+# the build for general systems (TUXLING=0, version suffix ~notuxling); KIMAP
+# with the additions Postling needs comes from the APT registry
+# codeberg.org/tuxling for both. A build of main publishes the
+# tuxling package to codeberg.org/tuxling (suite testing) by the reusable
+# workflow of masterxq/pocket-debs, which also removes the previous version
+# there; the general package and builds of other branches only leave
+# artifacts. Needs the secret CODEBERG_TOKEN.
+name: deb
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deb-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tuxling: 1
+            name: postling
+          - tuxling: 0
+            name: postling-notuxling
+    steps:
+      - uses: actions/checkout@v7
+      - id: build
+        env:
+          TUXLING: ${{ matrix.tuxling }}
+        run: |
+          debian/build.sh "$RUNNER_TEMP/deb"
+          cat "$RUNNER_TEMP/deb/VERSION" >> "$GITHUB_OUTPUT"
+          { echo '```'; cat "$RUNNER_TEMP/deb/SHA256SUMS"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}_${{ steps.build.outputs.version }}_arm64
+          path: ${{ runner.temp }}/deb/
+          if-no-files-found: error
+
+  registry:
+    needs: deb
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    uses: masterxq/pocket-debs/.github/workflows/registry.yml@main
+    with:
+      artefakte: 'postling_*'
+    secrets:
+      CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}

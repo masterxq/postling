@@ -1,0 +1,17 @@
+[Unit]
+Description=Postling mail service
+Documentation=https://github.com/masterxq/postling
+PartOf=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=io.github.masterxq.Postling1
+ExecStart=@LIBEXEC@/postlingd
+Slice=background.slice
+# Fetching mail must not slow down the user interface.
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+[Install]
+WantedBy=graphical-session.target

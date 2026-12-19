@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Postling
+GenericName=Mail
+GenericName[de]=E-Mail
+Comment=Read and write mail
+Comment[de]=E-Mails lesen und schreiben
+Icon=io.github.masterxq.postling
+Exec=postling %u
+Terminal=false
+Categories=Qt;KDE;Network;Email;
+Keywords=mail;email;e-mail;message;
+Keywords[de]=mail;email;e-mail;nachricht;post;
+MimeType=x-scheme-handler/mailto;
+StartupNotify=true
+DBusActivatable=true
+X-KDE-FormFactor=desktop;tablet;handset;

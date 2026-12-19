@@ -1,0 +1,18 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+# The user service starts with the graphical session. In a session that runs
+# already, an upgrade restarts it (it is still the old program) and a first
+# installation starts it, so that mail arrives without a new login.
+if [ "$1" = "configure" ] && [ -d /run/systemd/system ]; then
+	for uid in $(systemctl --no-legend --plain list-units 'user@*.service' 2>/dev/null | sed -n -E 's/^user@([0-9]+)\.service.*/\1/p'); do
+		systemctl --quiet --user --machine "$uid@" daemon-reload >/dev/null 2>&1 || true
+		if [ -n "$2" ]; then
+			systemctl --quiet --user --machine "$uid@" try-restart postlingd.service >/dev/null 2>&1 || true
+		elif systemctl --quiet --user --machine "$uid@" is-active graphical-session.target >/dev/null 2>&1; then
+			systemctl --quiet --user --machine "$uid@" --no-block start postlingd.service >/dev/null 2>&1 || true
+		fi
+	done
+fi

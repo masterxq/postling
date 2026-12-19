@@ -1,0 +1,51 @@
+Source: postling
+Section: mail
+Priority: optional
+Maintainer: masterxq <masterxq@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+ cmake,
+ extra-cmake-modules,
+ gettext,
+ qt6-base-dev,
+ qt6-declarative-dev,
+ qt6-webengine-dev,
+ libkf6config-dev,
+ libkf6coreaddons-dev,
+ libkf6dbusaddons-dev,
+ libkf6i18n-dev,
+ libkf6mime-dev,
+ libkf6notifications-dev,
+ libkf6people-dev,
+ libkirigami-dev,
+ libkimap-dev (>= 26.08.2-2+pd2),
+ libksmtp-dev,
+ libsqlite3-dev,
+ lull-dev (>= 0.2) <!pkg.postling.notuxling>,
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/masterxq/postling
+
+Package: postling
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, ${tuxling:Depends},
+ libkpim6imap6 (>= 26.08.2-2+pd2),
+ libsasl2-modules,
+ qml6-module-org-kde-kirigami,
+ qml6-module-org-kde-kirigamiaddons-components,
+ qml6-module-org-kde-kirigamiaddons-formcard,
+ qml6-module-org-kde-kirigamiaddons-datetime,
+ qml6-module-org-kde-people,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-dialogs,
+ qml6-module-qtquick-layouts,
+ qml6-module-qtwebengine,
+Recommends: konlineaccounts
+Description: mail application for phones
+ Postling reads and writes mail on IMAP accounts of the system's online
+ accounts (KOnlineAccounts). The service postlingd keeps the headers of all
+ messages and the text of the recent ones in a database on the device,
+ fetches in the windows the system gives it (lull) and sends through SMTP;
+ older texts and attachments come when they are opened. The application
+ shows conversations, searches the messages on the device, and shows
+ messages in HTML without scripts and without loading anything from the
+ internet unasked.

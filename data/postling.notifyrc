@@ -1,0 +1,23 @@
+[Global]
+IconName=io.github.masterxq.postling
+Name=Postling
+Comment=Mail
+Comment[de]=E-Mail
+DesktopEntry=io.github.masterxq.postling
+
+[Event/new-mail]
+Name=New mail
+Name[de]=Neue E-Mail
+Comment=A message arrived
+Comment[de]=Eine Nachricht ist angekommen
+Action=Popup|Sound
+Sound=message-new-email
+Urgency=Normal
+
+[Event/send-failed]
+Name=Message not sent
+Name[de]=Nachricht nicht gesendet
+Comment=A message could not be sent
+Comment[de]=Eine Nachricht konnte nicht gesendet werden
+Action=Popup
+Urgency=Normal

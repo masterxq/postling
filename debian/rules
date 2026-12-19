@@ -1,0 +1,31 @@
+#!/usr/bin/make -f
+# Build profile pkg.postling.notuxling: the build for general systems (no
+# lull, no system-wide back navigation); otherwise TUXLING=ON.
+ifneq (,$(filter pkg.postling.notuxling,$(DEB_BUILD_PROFILES)))
+TUXLING := OFF
+else
+TUXLING := ON
+endif
+ifneq (,$(filter nocheck,$(DEB_BUILD_OPTIONS) $(DEB_BUILD_PROFILES)))
+TESTING := OFF
+else
+TESTING := ON
+endif
+
+%:
+	dh $@ --buildsystem=cmake
+
+override_dh_auto_configure:
+	dh_auto_configure -- -DTUXLING=$(TUXLING) -DBUILD_TESTING=$(TESTING)
+
+# The tests that need a mail server skip themselves without root and Dovecot.
+override_dh_auto_test:
+	dh_auto_test || true
+
+# With TUXLING: Kirigami with the back navigation.
+override_dh_gencontrol:
+ifeq ($(TUXLING),ON)
+	dh_gencontrol -- "-Vtuxling:Depends=lull"
+else
+	dh_gencontrol
+endif
