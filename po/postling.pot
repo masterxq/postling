@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: postling\n"
 "Report-Msgid-Bugs-To: https://github.com/masterxq/postling/issues\n"
-"POT-Creation-Date: 2026-12-19 08:15+0100\n"
+"POT-Creation-Date: 2026-12-25 02:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1078,6 +1078,53 @@ msgstr ""
 #, kde-format
 msgctxt "@info a message without subject"
 msgid "(No subject)"
+msgstr ""
+
+#, kde-format
+msgid "Not available"
+msgstr ""
+
+#, kde-format
+msgctxt "@title the inboxes of all accounts on a car display"
+msgid "Inbox"
+msgstr ""
+
+#, kde-format
+msgctxt "@item the inboxes of all accounts together"
+msgid "All"
+msgstr ""
+
+#, kde-format
+msgctxt "@info %1 account a message came to, %2 beginning of its text"
+msgid "%1 · %2"
+msgstr ""
+
+#, kde-format
+msgctxt "@info a message that was not read yet"
+msgid "New mail"
+msgstr ""
+
+#, kde-format
+msgctxt "@info:status a message that was not read yet"
+msgid "New"
+msgstr ""
+
+#, kde-format
+msgctxt "@info %1 sender of a message, %2 date and time, %3 its text"
+msgid ""
+"%1, %2\n"
+"\n"
+"%3"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Mark as Read"
+msgstr ""
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Open on Phone"
 msgstr ""
 
 #, kde-format

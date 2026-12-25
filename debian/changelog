@@ -1,3 +1,10 @@
+postling (0.3.0) unstable; urgency=medium
+
+  * Car: choose the inbox of one account or all of them; the list of all
+    names the account of each message.
+
+ -- masterxq <masterxq@users.noreply.github.com>  Fri, 25 Dec 2026 02:41:30 +0100
+
 postling (0.2.0) unstable; urgency=medium
 
   * The inboxes on a car display through linauto: the newest messages of

@@ -18,3 +18,10 @@ ecm_add_test(imapruntest.cpp mailserver.h
 target_compile_definitions(imapruntest PRIVATE MAILSERVER_SCRIPT="${CMAKE_CURRENT_SOURCE_DIR}/mailserver.py"
                                                SMTPSINK_SCRIPT="${CMAKE_CURRENT_SOURCE_DIR}/smtpsink.py")
 set_tests_properties(imapruntest PROPERTIES TIMEOUT 600 SKIP_REGULAR_EXPRESSION "SKIP   : ImapRunTest::initTestCase")
+
+if(LINAUTO)
+    ecm_add_test(carapptest.cpp ../src/daemon/carapp.cpp
+        TEST_NAME carapptest
+        LINK_LIBRARIES postlingd-core Linauto::Car Qt6::Test
+    )
+endif()

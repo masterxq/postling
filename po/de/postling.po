@@ -5,6 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: postling\n"
 "Report-Msgid-Bugs-To: https://github.com/masterxq/postling/issues\n"
+"POT-Creation-Date: 2026-12-25 02:34+0100\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -17,7 +18,8 @@ msgid "The attachment %1 could not be fetched and was left out."
 msgstr "Der Anhang %1 konnte nicht geladen werden und fehlt in der Nachricht."
 
 #, kde-format
-msgctxt "first line of an answer, %1 date and time, %2 who wrote the quoted text"
+msgctxt ""
+"first line of an answer, %1 date and time, %2 who wrote the quoted text"
 msgid "On %1, %2 wrote:"
 msgstr "Am %1 schrieb %2:"
 
@@ -185,7 +187,8 @@ msgid "Saved as %1 in the downloads"
 msgstr "Als %1 in den Downloads gespeichert"
 
 #, kde-format
-msgctxt "date without year, as in a message list: day and month, see QLocale::toString"
+msgctxt ""
+"date without year, as in a message list: day and month, see QLocale::toString"
 msgid "d MMM"
 msgstr "d. MMM"
 
@@ -852,8 +855,12 @@ msgstr "Bilder aus dem Internet laden"
 
 #, kde-format
 msgctxt "@info"
-msgid "Senders can see that and when a message was opened. Off: a button in the message loads them."
-msgstr "Absender können daran sehen, dass und wann eine Nachricht geöffnet wurde. Aus: Ein Knopf in der Nachricht lädt sie."
+msgid ""
+"Senders can see that and when a message was opened. Off: a button in the "
+"message loads them."
+msgstr ""
+"Absender können daran sehen, dass und wann eine Nachricht geöffnet wurde. "
+"Aus: Ein Knopf in der Nachricht lädt sie."
 
 #, kde-format
 msgctxt "@option:check"
@@ -912,8 +919,12 @@ msgstr "Abrufen"
 
 #, kde-format
 msgctxt "@info"
-msgid "Sender, subject and date of all messages are kept on the device. The text is fetched for recent messages; for older ones when they are opened."
-msgstr "Absender, Betreff und Datum aller Nachrichten liegen auf dem Gerät. Der Text wird für neuere Nachrichten geladen, für ältere beim Öffnen."
+msgid ""
+"Sender, subject and date of all messages are kept on the device. The text is "
+"fetched for recent messages; for older ones when they are opened."
+msgstr ""
+"Absender, Betreff und Datum aller Nachrichten liegen auf dem Gerät. Der Text "
+"wird für neuere Nachrichten geladen, für ältere beim Öffnen."
 
 #, kde-format
 msgctxt "@item:inlistbox keep the text of messages of"
@@ -1007,8 +1018,12 @@ msgstr "Platz für Texte und Anhänge"
 
 #, kde-format
 msgctxt "@info %1 is a size"
-msgid "When it is used up, the oldest texts and attachments are removed from the device; new mail still arrives. In use: %1"
-msgstr "Ist er aufgebraucht, werden die ältesten Texte und Anhänge vom Gerät entfernt; neue Nachrichten kommen weiterhin an. Belegt: %1"
+msgid ""
+"When it is used up, the oldest texts and attachments are removed from the "
+"device; new mail still arrives. In use: %1"
+msgstr ""
+"Ist er aufgebraucht, werden die ältesten Texte und Anhänge vom Gerät "
+"entfernt; neue Nachrichten kommen weiterhin an. Belegt: %1"
 
 #, kde-format
 msgctxt "@option:check"
@@ -1018,7 +1033,9 @@ msgstr "Bei Verbindungen mit Volumentarif weniger abrufen"
 #, kde-format
 msgctxt "@info"
 msgid "Only new messages and short texts, no catching up on old mail."
-msgstr "Nur neue Nachrichten und kurze Texte, alte Nachrichten werden nicht nachgeholt."
+msgstr ""
+"Nur neue Nachrichten und kurze Texte, alte Nachrichten werden nicht "
+"nachgeholt."
 
 #, kde-format
 msgctxt "@title:group"
@@ -1066,6 +1083,56 @@ msgid "(No subject)"
 msgstr "(Kein Betreff)"
 
 #, kde-format
+msgid "Not available"
+msgstr "Nicht verfügbar"
+
+#, kde-format
+msgctxt "@title the inboxes of all accounts on a car display"
+msgid "Inbox"
+msgstr "Posteingang"
+
+#, kde-format
+msgctxt "@item the inboxes of all accounts together"
+msgid "All"
+msgstr "Alle"
+
+#, kde-format
+msgctxt "@info %1 account a message came to, %2 beginning of its text"
+msgid "%1 · %2"
+msgstr "%1 · %2"
+
+#, kde-format
+msgctxt "@info a message that was not read yet"
+msgid "New mail"
+msgstr "Neue Mail"
+
+#, kde-format
+msgctxt "@info:status a message that was not read yet"
+msgid "New"
+msgstr "Neu"
+
+#, kde-format
+msgctxt "@info %1 sender of a message, %2 date and time, %3 its text"
+msgid ""
+"%1, %2\n"
+"\n"
+"%3"
+msgstr ""
+"%1, %2\n"
+"\n"
+"%3"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Mark as Read"
+msgstr "Als gelesen markieren"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Open on Phone"
+msgstr "Am Telefon öffnen"
+
+#, kde-format
 msgctxt "@info notification on a locked screen"
 msgid "New mail"
 msgstr "Neue Nachricht"
@@ -1086,37 +1153,3 @@ msgstr[1] "%1 neue Nachrichten"
 msgctxt "@info notification"
 msgid "Message not sent"
 msgstr "Nachricht nicht gesendet"
-
-#, kde-format
-msgctxt "@title the inboxes of all accounts on a car display"
-msgid "Inbox"
-msgstr "Posteingang"
-
-#, kde-format
-msgctxt "@info a message that was not read yet"
-msgid "New mail"
-msgstr "Neue Mail"
-
-#, kde-format
-msgctxt "@info:status a message that was not read yet"
-msgid "New"
-msgstr "Neu"
-
-#, kde-format
-msgctxt "@info %1 sender of a message, %2 date and time, %3 its text"
-msgid "%1, %2\n\n%3"
-msgstr "%1, %2\n\n%3"
-
-#, kde-format
-msgctxt "@action:button"
-msgid "Mark as Read"
-msgstr "Als gelesen markieren"
-
-#, kde-format
-msgctxt "@action:button"
-msgid "Open on Phone"
-msgstr "Am Telefon öffnen"
-
-#, kde-format
-msgid "Not available"
-msgstr "Nicht verfügbar"

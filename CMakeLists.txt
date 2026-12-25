@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 masterxq
 # SPDX-License-Identifier: BSD-3-Clause
 cmake_minimum_required(VERSION 3.20)
-project(postling LANGUAGES CXX VERSION 0.2.0)
+project(postling LANGUAGES CXX VERSION 0.3.0)
 
 # TUXLING: the build for the tuxling system (lull for background work, the
 # system-wide back navigation of its Kirigami).

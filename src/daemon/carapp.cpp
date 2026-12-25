@@ -11,6 +11,8 @@
 #include <KLocalizedString>
 
 #include <QDateTime>
+#include <QHash>
+#include <QLocale>
 
 using namespace Linauto;
 
@@ -67,10 +69,10 @@ qint64 CarApp::rowOf(const QString &path)
     return path.startsWith(MailPrefix) ? path.mid(MailPrefix.size()).toLongLong() : 0;
 }
 
-QVariantMap CarApp::screen(const QString &path, const QVariantMap &)
+QVariantMap CarApp::screen(const QString &path, const QVariantMap &context)
 {
     if (path == QLatin1String("/")) {
-        return inbox();
+        return inbox(context.value(QStringLiteral("account")).toString().toLongLong());
     }
     if (const qint64 id = rowOf(path)) {
         return message(id);
@@ -79,21 +81,87 @@ QVariantMap CarApp::screen(const QString &path, const QVariantMap &)
     return {};
 }
 
-QVariantMap CarApp::inbox()
+QStringList CarApp::accountTitles(const QStringList &names)
+{
+    const auto domain = [](const QString &name) {
+        return name.section(QLatin1Char('@'), -1);
+    };
+    const auto local = [](const QString &name) {
+        return name.section(QLatin1Char('@'), 0, -2);
+    };
+    QHash<QString, int> domains;
+    for (const QString &name : names) {
+        ++domains[domain(name).toLower()];
+    }
+    QStringList titles;
+    QHash<QString, int> uses;
+    for (const QString &name : names) {
+        const bool address = name.contains(QLatin1Char('@'));
+        titles.append(!address ? name : domains.value(domain(name).toLower()) == 1 ? domain(name) : local(name));
+        ++uses[titles.last().toLower()];
+    }
+    for (int i = 0; i < titles.size(); ++i) {
+        if (uses.value(titles.at(i).toLower()) > 1) {
+            titles[i] = names.at(i);
+        }
+    }
+    return titles;
+}
+
+QVariantMap CarApp::inbox(qint64 account)
 {
     ListTemplate list(i18nc("@title the inboxes of all accounts on a car display", "Inbox"));
     list.empty(i18nc("@info", "No messages"));
+
+    const QList<Store::Account> accounts = m_store.accounts();
+    QStringList names;
+    for (const Store::Account &a : accounts) {
+        names.append(a.email);
+    }
+    const QStringList titles = accountTitles(names);
+    QHash<qint64, QString> titleOf;
+    for (int i = 0; i < accounts.size(); ++i) {
+        titleOf.insert(accounts.at(i).id, titles.at(i));
+    }
+    if (!titleOf.contains(account)) {
+        // All of them, also for an account that is gone.
+        account = 0;
+    }
+    const bool several = accounts.size() > 1;
+    if (several) {
+        QHash<qint64, uint> unread;
+        uint sum = 0;
+        Statement count(m_store.database(), "SELECT account, SUM(unread) FROM folder WHERE role = ? GROUP BY account");
+        count.bind(1, qint64(FolderRole::Inbox));
+        while (count.step() == Statement::Row) {
+            unread.insert(count.int64(0), uint(count.int64(1)));
+            sum += uint(count.int64(1));
+        }
+        QList<Account> entries{Account(QString(), i18nc("@item the inboxes of all accounts together", "All")).count(sum)};
+        for (const Store::Account &a : accounts) {
+            entries.append(Account(QString::number(a.id), titleOf.value(a.id)).count(unread.value(a.id)));
+        }
+        list.accounts(entries, account ? QString::number(account) : QString());
+    }
+
     Statement q(m_store.database(),
-                "SELECT m.id, m.sender_name, m.sender_address, m.subject, m.preview, m.date, m.flags FROM message m "
-                "JOIN folder f ON f.id = m.folder WHERE f.role = ? AND m.flags & ? = 0 ORDER BY m.date DESC LIMIT ?");
-    q.bind(1, qint64(FolderRole::Inbox)).bind(2, qint64(Deleted | Draft)).bind(3, qint64(CarMessages));
+                "SELECT m.id, m.sender_name, m.sender_address, m.subject, m.preview, m.date, m.flags, f.account FROM message m "
+                "JOIN folder f ON f.id = m.folder WHERE f.role = ?1 AND m.flags & ?2 = 0 AND (?4 = 0 OR f.account = ?4) "
+                "ORDER BY m.date DESC LIMIT ?3");
+    q.bind(1, qint64(FolderRole::Inbox)).bind(2, qint64(Deleted | Draft)).bind(3, qint64(CarMessages)).bind(4, account);
     while (q.step() == Statement::Row) {
         const qint64 id = q.int64(0);
         const QString sender = senderOf(q.text(1), q.text(2));
         const bool unread = !(q.int64(6) & Seen);
         const QString path = pathOf(id);
+        QString preview = q.text(4);
+        if (several && !account) {
+            // Which account it came to.
+            const QString title = titleOf.value(q.int64(7));
+            preview = preview.isEmpty() ? title : i18nc("@info %1 account a message came to, %2 beginning of its text", "%1 · %2", title, preview);
+        }
         Row row(QString::number(id), sender);
-        row.text(subjectOf(q.text(3)), q.text(4))
+        row.text(subjectOf(q.text(3)), preview)
             .push(path)
             .preview(path)
             .time(QDateTime::fromSecsSinceEpoch(q.int64(5)))

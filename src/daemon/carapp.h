@@ -13,9 +13,10 @@ class Store;
 
 /*
  * The inboxes on a car display through linauto (org.linauto.CarApp1): the
- * newest messages of all inboxes and a message to read. The car user
- * interface draws the screens and applies the visibility settings of the
- * phone; it calls only while a car is connected.
+ * newest messages of all inboxes or of one account and a message to read.
+ * The car user interface draws the screens, remembers the chosen account and
+ * applies the visibility settings of the phone; it calls only while a car is
+ * connected.
  */
 class CarApp : public Linauto::CarAppService
 {
@@ -25,6 +26,10 @@ public:
     CarApp(Store &store, Engine &engine, QObject *parent = nullptr);
     // Requests the bus name the desktop entry of the application names.
     bool start();
+    // Names to show for accounts, in their order: the domain of an address
+    // while it tells them apart, else the part before it, else the address.
+    // Others see the display too, so no more of an address than needed.
+    static QStringList accountTitles(const QStringList &names);
 
 protected:
     QVariantMap screen(const QString &path, const QVariantMap &context) override;
@@ -32,7 +37,8 @@ protected:
     QString resolveConversation(const QString &conversationId) override;
 
 private:
-    QVariantMap inbox();
+    // Of one account, 0: of all.
+    QVariantMap inbox(qint64 account);
     QVariantMap message(qint64 id);
     // The row a message path names, 0 if it is none.
     static qint64 rowOf(const QString &path);
