@@ -253,6 +253,7 @@ private Q_SLOTS:
 
     void init()
     {
+        cleanup(); // not called after an init() that failed
         m_imap = std::make_unique<FakeImap>();
         QVERIFY(m_imap->start());
         QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
