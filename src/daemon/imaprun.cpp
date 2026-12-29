@@ -41,6 +41,10 @@ namespace
 
 constexpr int HeaderChunk = 200;
 constexpr int BodyChunk = 25;
+// The server is not worth more waiting for its answer to the logout.
+constexpr int LogoutMs = 2000;
+// A server that says nothing for this long is gone.
+constexpr int SilenceMs = 5000;
 
 FolderRole roleFromFlags(const QList<QByteArray> &flags)
 {
@@ -143,6 +147,8 @@ ImapRun::ImapRun(Store &store, qint64 account, const Server &server, const SyncP
     , m_server(server)
     , m_policy(policy)
 {
+    m_patience.setSingleShot(true);
+    connect(&m_patience, &QTimer::timeout, this, &ImapRun::abort);
 }
 
 ImapRun::~ImapRun()
@@ -152,6 +158,7 @@ ImapRun::~ImapRun()
 
 void ImapRun::start()
 {
+    m_started.start();
     login();
 }
 
@@ -160,17 +167,70 @@ void ImapRun::stop()
     m_stop = true;
 }
 
+void ImapRun::abort()
+{
+    m_stop = true;
+    if (m_over || m_smtpSession) {
+        return;
+    }
+    if (m_done) {
+        // Logging out: everything is done.
+        over(AccountState::Ok, QString(), m_complete);
+        return;
+    }
+    if (!m_heard.isValid() || m_heard.hasExpired(SilenceMs)) {
+        m_hasty = !m_started.hasExpired(SilenceMs - 500);
+        fail(AccountState::Unreachable, QStringLiteral("no answer from %1:%2").arg(m_server.host).arg(m_server.port));
+        return;
+    }
+    // The server answers, there was only not enough time.
+    qCInfo(POSTLING_SYNC) << "account" << m_account << "cut short, the rest waits for the next run";
+    m_done = true;
+    m_cut = true;
+    m_store.removeFilesOfGone();
+    m_store.setAccountState(m_account, AccountState::Ok, QString());
+    if (m_folderTouched) {
+        m_store.updateCounts(m_folder.id);
+        Q_EMIT folderChanged(m_folder.id);
+    }
+    m_session->close();
+    over(AccountState::Ok, QString(), false);
+}
+
+void ImapRun::over(AccountState state, const QString &error, bool complete)
+{
+    if (m_over) {
+        return;
+    }
+    m_over = true;
+    m_patience.stop();
+    Q_EMIT finished(state, error, complete);
+    deleteLater();
+}
+
 bool ImapRun::outOfTime() const
 {
     return m_stop || (m_policy.deadline && QDateTime::currentMSecsSinceEpoch() >= m_policy.deadline);
 }
 
+void ImapRun::listen(KJob *job)
+{
+    // Long answers come in pieces.
+    if (auto *fetch = qobject_cast<KIMAP::FetchJob *>(job)) {
+        connect(fetch, &KIMAP::FetchJob::messagesAvailable, this, [this] {
+            m_heard.start();
+        });
+    }
+}
+
 void ImapRun::then(KJob *job, Next next)
 {
+    listen(job);
     connect(job, &KJob::result, this, [this, next = std::move(next)](KJob *job) {
         if (m_done) {
             return;
         }
+        m_heard.start();
         if (job->error()) {
             const bool lost = !m_session || m_session->state() == KIMAP::Session::Disconnected;
             fail(lost ? AccountState::Unreachable : AccountState::Failed, job->errorString());
@@ -183,10 +243,12 @@ void ImapRun::then(KJob *job, Next next)
 
 void ImapRun::attempt(KJob *job, Done done)
 {
+    listen(job);
     connect(job, &KJob::result, this, [this, done = std::move(done)](KJob *job) {
         if (m_done) {
             return;
         }
+        m_heard.start();
         if (job->error() && (!m_session || m_session->state() == KIMAP::Session::Disconnected)) {
             fail(AccountState::Unreachable, job->errorString());
             return;
@@ -220,8 +282,7 @@ void ImapRun::fail(AccountState state, const QString &error)
     if (m_session) {
         m_session->close();
     }
-    Q_EMIT finished(state, error, false);
-    deleteLater();
+    over(state, error, false);
 }
 
 void ImapRun::finish()
@@ -251,9 +312,9 @@ void ImapRun::logout()
     auto *logout = new KIMAP::LogoutJob(m_session);
     // Whether the server answers the logout or not, the run is over.
     connect(logout, &KJob::result, this, [this] {
-        Q_EMIT finished(AccountState::Ok, QString(), m_complete);
-        deleteLater();
+        over(AccountState::Ok, QString(), m_complete);
     });
+    m_patience.start(LogoutMs);
     logout->start();
 }
 
@@ -267,6 +328,14 @@ void ImapRun::login()
     connect(m_session, &KIMAP::Session::connectionLost, this, [this] {
         fail(AccountState::Unreachable, QStringLiteral("connection to %1 lost").arg(m_server.host));
     });
+    if (m_policy.connectMs > 0) {
+        m_patience.start(m_policy.connectMs);
+        connect(m_session, &KIMAP::Session::stateChanged, this, [this](KIMAP::Session::State state) {
+            if (state == KIMAP::Session::NotAuthenticated && !m_done) {
+                m_patience.start(m_policy.connectMs);
+            }
+        });
+    }
 
     auto *login = new KIMAP::LoginJob(m_session);
     login->setUserName(m_server.userName);
@@ -284,12 +353,14 @@ void ImapRun::login()
         if (m_done) {
             return;
         }
+        m_patience.stop();
         if (job->error()) {
             const bool noConnection = job->error() == KIMAP::LoginJob::ERR_COULD_NOT_CONNECT || m_session->state() == KIMAP::Session::Disconnected;
             fail(noConnection ? AccountState::Unreachable : AccountState::LoginFailed, job->errorString());
             return;
         }
         m_server.password.fill(QChar(0));
+        m_heard.start();
         capabilities();
     });
     login->start();

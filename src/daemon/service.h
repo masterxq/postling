@@ -75,7 +75,10 @@ Q_SIGNALS:
     Q_SCRIPTABLE void PartFetched(qlonglong message, const QString &partId, const QString &file);
 
 private:
-    void background(qint64 deadline);
+#ifdef TUXLING
+    void windowRun(const Lull::Run &run);
+    void windowDone();
+#endif
 
     Store &m_store;
     Accounts &m_accounts;
@@ -85,6 +88,9 @@ private:
     Lull::Client *m_lull = nullptr;
     Lull::Run m_run;
     bool m_inRun = false;
+    // lull gets its answer before the time of the run is over, whatever the
+    // servers and KOnlineAccounts do.
+    QTimer *m_limit = nullptr;
 #endif
 };
 

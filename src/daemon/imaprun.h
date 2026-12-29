@@ -5,8 +5,10 @@
 
 #include "store.h"
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QSet>
+#include <QTimer>
 
 #include <functional>
 
@@ -52,6 +54,9 @@ struct SyncPolicy {
     // Stop starting new work after this time (milliseconds since the epoch);
     // 0: no limit.
     qint64 deadline = 0;
+    // The server has this long (milliseconds) to greet, and again to answer
+    // the login; 0: as long as KIMAP waits for any answer.
+    int connectMs = 0;
 };
 
 /*
@@ -78,6 +83,19 @@ public:
     void start();
     // Ends the run after the current step.
     void stop();
+    // Ends the run now, whatever the server does. Only a message that is
+    // being sent is waited for: cut off, it might go out twice.
+    void abort();
+    // The time was up before the run could look at every folder.
+    bool wasCut() const
+    {
+        return m_cut;
+    }
+    // The server was given up before it had a fair amount of time.
+    bool wasHasty() const
+    {
+        return m_hasty;
+    }
     qint64 account() const
     {
         return m_account;
@@ -104,6 +122,8 @@ private:
 
     using Done = std::function<void(bool)>;
 
+    // Notes when the server answers something in this job.
+    void listen(KJob *job);
     void then(KJob *job, Next next);
     // Like then(), but a refusal of the server is not the end of the run.
     void attempt(KJob *job, Done done);
@@ -127,6 +147,8 @@ private:
     void fetchBodiesOf(const QList<Store::BodyRequest> &group, Done done);
     void fail(AccountState state, const QString &error);
     void finish();
+    // Emits finished(), once.
+    void over(AccountState state, const QString &error, bool complete);
     bool outOfTime() const;
 
     void login();
@@ -152,6 +174,13 @@ private:
     bool m_stop = false;
     bool m_complete = true;
     bool m_cut = false;
+    bool m_over = false;
+    bool m_hasty = false;
+    // For connectMs, and for the answer to the logout.
+    QTimer m_patience;
+    QElapsedTimer m_started;
+    // Since the server last answered something after the login.
+    QElapsedTimer m_heard;
 
     // The queue: the operations at work, the folder selected for writing,
     // the folders that changed on the server.

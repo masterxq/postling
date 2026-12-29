@@ -34,7 +34,8 @@ class Store;
  * there whenever the system does not sleep.
  *
  * A connection that fails is tried again after one, five and then every
- * fifteen minutes, never faster.
+ * fifteen minutes, never faster; when the system changes to another network,
+ * all are made anew at once, since the old ones may have died silently.
  */
 class IdleWatch : public QObject
 {
@@ -46,8 +47,12 @@ public:
 
     // Accounts or their folders changed: opens what is missing.
     void update();
+    // The system uses another connection than before.
+    void networkChanged();
 
 Q_SIGNALS:
+    // The server of the account accepted the login.
+    void reached(qint64 account);
     // Something changed in the inbox of the account.
     void changed(qint64 account);
 
@@ -75,6 +80,7 @@ private:
     void open(qint64 account);
     void close(qint64 account);
     void failed(qint64 account, const QString &why);
+    void drop(Watcher &watcher);
     void idle(qint64 account);
 
     Store &m_store;
