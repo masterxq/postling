@@ -1,3 +1,13 @@
+postling (0.3.1) unstable; urgency=medium
+
+  * Runs in the sleep always end in time, also when the server or the
+    account service does not answer.
+  * A server that cannot be used is given up after 5 s and tried less often
+    while the display is off.
+  * New mail again soon after the network changed or the server is back.
+
+ -- masterxq <masterxq@users.noreply.github.com>  Tue, 29 Dec 2026 01:53:11 +0100
+
 postling (0.3.0) unstable; urgency=medium
 
   * Car: choose the inbox of one account or all of them; the list of all
