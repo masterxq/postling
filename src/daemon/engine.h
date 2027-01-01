@@ -85,7 +85,8 @@ public:
 
     // Lets the runs end after their current step.
     void stopAll();
-    // Ends the runs now (but see ImapRun::abort()).
+    // Ends the runs of syncDark() now, or all if their connections are dead
+    // (but see ImapRun::abort()).
     void abort(bool connectionsDead = false);
     // The system slept since the runs that are going on began.
     bool interrupted() const;

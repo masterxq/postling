@@ -31,9 +31,9 @@ const QString NmService = QStringLiteral("org.freedesktop.NetworkManager");
 const QString NmPath = QStringLiteral("/org/freedesktop/NetworkManager");
 const QString Properties = QStringLiteral("org.freedesktop.DBus.Properties");
 
-// How long a server has to greet, and again to answer the login, while the
-// display is off. Two repeated SYN packets fit in, and a slow login.
-constexpr int DarkConnectMs = 5000;
+// How long a server has for each answer while the display is off. Who does
+// not make it gets a new connection in the next window.
+constexpr int DarkAnswerMs = 5000;
 
 qint64 clockMs(clockid_t clock)
 {
@@ -237,6 +237,7 @@ void Engine::start(qint64 account, Why why, qint64 deadline, qint64 folder, bool
         }
         if (c.error != Accounts::Credentials::Error::None) {
             const bool denied = c.error == Accounts::Credentials::Error::AccessDenied;
+            m_behind.insert(account);
             m_store.setAccountState(account, denied ? AccountState::AccessDenied : AccountState::Failed, c.message);
             Q_EMIT accountStateChanged(account);
             checkIdle();
@@ -248,7 +249,7 @@ void Engine::start(qint64 account, Why why, qint64 deadline, qint64 folder, bool
         }
         SyncPolicy p = policy(why, deadline);
         p.folder = folder;
-        p.connectMs = dark ? DarkConnectMs : 0;
+        p.answerMs = dark ? DarkAnswerMs : 0;
         auto *run = new ImapRun(m_store, account, c.server, p, this);
         m_runs.insert(account, run);
         connect(run, &ImapRun::foldersChanged, this, &Engine::foldersChanged);
@@ -290,8 +291,9 @@ void Engine::start(qint64 account, Why why, qint64 deadline, qint64 folder, bool
             // Queued while the run was logging out.
             if (state == AccountState::Ok && m_again.remove(account) && m_store.hasOperations(account)) {
                 syncAccount(account, Why::Tasks);
-            } else if (state == AccountState::Ok && m_hinted.remove(account)) {
-                // The run may have looked before the change.
+            } else if ((state == AccountState::Ok || !run->dark()) && m_hinted.remove(account)) {
+                // The run may have looked before the change, or hung on the
+                // network before this one.
                 syncAccount(account, Why::Background);
             }
             checkIdle();
@@ -551,12 +553,15 @@ void Engine::stopAll()
 
 void Engine::abort(bool connectionsDead)
 {
-    // Nothing follows them; the next look does what is queued as well.
-    m_again.clear();
-    m_hinted.clear();
     // A run that ends leaves m_runs.
     const QList<ImapRun *> runs = m_runs.values();
     for (ImapRun *run : runs) {
+        if (!connectionsDead && !run->dark()) {
+            continue;
+        }
+        // Nothing follows it; the next look does what is queued as well.
+        m_again.remove(run->account());
+        m_hinted.remove(run->account());
         run->abort(connectionsDead);
     }
 }
@@ -607,12 +612,13 @@ void Engine::trimStorage()
 void Engine::checkIdle()
 {
     if (!busy()) {
+        Q_EMIT idle(m_complete);
+        // Nobody waits for this.
         const qint64 now = QDateTime::currentSecsSinceEpoch();
         if (now - m_lastTrim > 3600) {
             m_lastTrim = now;
             trimStorage();
         }
-        Q_EMIT idle(m_complete);
     }
 }
 

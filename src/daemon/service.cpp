@@ -57,6 +57,7 @@ Service::Service(Store &store, Accounts &accounts, Engine &engine, QObject *pare
     connect(&m_engine, &Engine::idle, this, &Service::windowDone);
     m_limit = new QTimer(this);
     m_limit->setSingleShot(true);
+    m_limit->setTimerType(Qt::PreciseTimer);
     connect(m_limit, &QTimer::timeout, this, [this] {
         // With the display on the work may go on, only lull does not wait
         // for it.

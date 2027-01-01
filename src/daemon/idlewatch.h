@@ -51,7 +51,7 @@ public:
     void networkChanged();
 
 Q_SIGNALS:
-    // The server of the account accepted the login.
+    // The server of the account is there and is being waited on.
     void reached(qint64 account);
     // Something changed in the inbox of the account.
     void changed(qint64 account);

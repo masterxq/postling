@@ -46,6 +46,11 @@ constexpr int BodyChunk = 25;
 constexpr int LogoutMs = 2000;
 // A server that says nothing for this long is gone.
 constexpr int SilenceMs = 5000;
+// The same for the server for sending, with the display on ...
+constexpr int SmtpAnswerMs = 40000;
+// ... and while it has the message: a large one takes its time, and it may
+// check it before it answers.
+constexpr int SmtpSendMs = 10 * 60 * 1000;
 
 FolderRole roleFromFlags(const QList<QByteArray> &flags)
 {
@@ -149,9 +154,8 @@ ImapRun::ImapRun(Store &store, qint64 account, const Server &server, const SyncP
     , m_policy(policy)
 {
     m_patience.setSingleShot(true);
-    connect(&m_patience, &QTimer::timeout, this, [this] {
-        abort();
-    });
+    m_patience.setTimerType(Qt::PreciseTimer);
+    connect(&m_patience, &QTimer::timeout, this, &ImapRun::giveUp);
 }
 
 ImapRun::~ImapRun()
@@ -172,16 +176,21 @@ void ImapRun::stop()
 void ImapRun::abort(bool connectionDead)
 {
     m_stop = true;
-    if (m_over || m_smtpSession || (m_uploading && !connectionDead)) {
+    if (m_over || (m_changing && !connectionDead)) {
         return;
     }
-    if (m_done) {
-        // Logging out: everything is done.
-        over(AccountState::Ok, QString(), m_complete);
+    if (m_sending) {
+        // Perhaps the message is there and only the answer is missing.
+        if (connectionDead) {
+            m_lost = true;
+            if (m_sendPatience && m_sendPatience->remainingTime() > SilenceMs) {
+                m_sendPatience->start(SilenceMs);
+            }
+        }
         return;
     }
-    if (!m_heard.isValid() || m_heard.hasExpired(SilenceMs)) {
-        fail(AccountState::Unreachable, QStringLiteral("no answer from %1:%2").arg(m_server.host).arg(m_server.port));
+    if (m_done || (!m_smtpSession && (!m_heard.isValid() || m_heard.hasExpired(SilenceMs)))) {
+        giveUp();
         return;
     }
     // The server answers, there was only not enough time.
@@ -214,24 +223,46 @@ bool ImapRun::outOfTime() const
     return m_stop || (m_policy.deadline && QDateTime::currentMSecsSinceEpoch() >= m_policy.deadline);
 }
 
-void ImapRun::listen(KJob *job)
+void ImapRun::expect(KJob *job)
 {
     // Long answers come in pieces.
     if (auto *fetch = qobject_cast<KIMAP::FetchJob *>(job)) {
         connect(fetch, &KIMAP::FetchJob::messagesAvailable, this, [this] {
             m_heard.start();
+            if (!m_done && m_patience.isActive()) {
+                m_patience.start(m_policy.answerMs);
+            }
         });
     }
+    if (dark() && !m_changing) {
+        m_patience.start(m_policy.answerMs);
+    }
+}
+
+void ImapRun::heard()
+{
+    m_heard.start();
+    m_patience.stop();
+}
+
+void ImapRun::giveUp()
+{
+    if (m_done) {
+        // Logging out: everything is done.
+        over(AccountState::Ok, QString(), m_complete);
+        return;
+    }
+    fail(AccountState::Unreachable, QStringLiteral("no answer from %1:%2").arg(m_server.host).arg(m_server.port));
 }
 
 void ImapRun::then(KJob *job, Next next)
 {
-    listen(job);
+    expect(job);
     connect(job, &KJob::result, this, [this, next = std::move(next)](KJob *job) {
         if (m_done) {
             return;
         }
-        m_heard.start();
+        heard();
         if (job->error()) {
             const bool lost = !m_session || m_session->state() == KIMAP::Session::Disconnected;
             fail(lost ? AccountState::Unreachable : AccountState::Failed, job->errorString());
@@ -244,12 +275,12 @@ void ImapRun::then(KJob *job, Next next)
 
 void ImapRun::attempt(KJob *job, Done done)
 {
-    listen(job);
+    expect(job);
     connect(job, &KJob::result, this, [this, done = std::move(done)](KJob *job) {
         if (m_done) {
             return;
         }
-        m_heard.start();
+        heard();
         if (job->error() && (!m_session || m_session->state() == KIMAP::Session::Disconnected)) {
             fail(AccountState::Unreachable, job->errorString());
             return;
@@ -267,7 +298,13 @@ void ImapRun::fail(AccountState state, const QString &error)
     if (m_done) {
         return;
     }
+    if (m_sending) {
+        // The message goes out over another connection.
+        m_lost = true;
+        return;
+    }
     m_done = true;
+    m_patience.stop();
     m_store.removeFilesOfGone();
     // Without a connection the queue waits as it is; tries count only
     // when the server was there and something still went wrong.
@@ -329,11 +366,11 @@ void ImapRun::login()
     connect(m_session, &KIMAP::Session::connectionLost, this, [this] {
         fail(AccountState::Unreachable, QStringLiteral("connection to %1 lost").arg(m_server.host));
     });
-    if (m_policy.connectMs > 0) {
-        m_patience.start(m_policy.connectMs);
+    if (m_policy.answerMs > 0) {
+        m_patience.start(m_policy.answerMs);
         connect(m_session, &KIMAP::Session::stateChanged, this, [this](KIMAP::Session::State state) {
             if (state == KIMAP::Session::NotAuthenticated && !m_done) {
-                m_patience.start(m_policy.connectMs);
+                m_patience.start(m_policy.answerMs);
             }
         });
     }
@@ -354,14 +391,13 @@ void ImapRun::login()
         if (m_done) {
             return;
         }
-        m_patience.stop();
+        heard();
         if (job->error()) {
             const bool noConnection = job->error() == KIMAP::LoginJob::ERR_COULD_NOT_CONNECT || m_session->state() == KIMAP::Session::Disconnected;
             fail(noConnection ? AccountState::Unreachable : AccountState::LoginFailed, job->errorString());
             return;
         }
         m_server.password.fill(QChar(0));
-        m_heard.start();
         capabilities();
     });
     login->start();
@@ -789,6 +825,10 @@ void ImapRun::fetchBodiesOf(const QList<Store::BodyRequest> &group, Done done)
  */
 void ImapRun::runOperations()
 {
+    if (m_lost) {
+        fail(AccountState::Unreachable, QStringLiteral("connection to %1 lost").arg(m_server.host));
+        return;
+    }
     if (m_done) {
         return;
     }
@@ -966,9 +1006,9 @@ void ImapRun::doAppend()
     append->setMailBox(folder.path);
     append->setFlags(Mime::flagsToImap(m.flags));
     append->setContent(raw);
-    m_uploading = true;
+    m_changing = true;
     attempt(append, [this, append, op, folder](bool ok) {
-        m_uploading = false;
+        m_changing = false;
         if (ok) {
             m_touched.insert(folder.id);
             if (append->uid() > 0) {
@@ -1016,13 +1056,20 @@ void ImapRun::doSend()
         } else {
             session->setEncryptionMode(KSmtp::Session::Unencrypted);
         }
-        session->setSocketTimeout(40000);
+        session->setSocketTimeout(SmtpAnswerMs);
+        // KSMTP itself waits without a limit after the connection is there.
+        const int answerMs = dark() ? m_policy.answerMs : SmtpAnswerMs;
+        auto *patience = new QTimer(session);
+        patience->setSingleShot(true);
+        patience->start(answerMs);
+        m_sendPatience = patience;
         auto finished = std::make_shared<bool>(false);
         auto end = [this, session, finished](const QString &error) {
             if (*finished) {
                 return;
             }
             *finished = true;
+            m_sending = false;
             session->quit();
             session->deleteLater();
             m_smtpSession = nullptr;
@@ -1030,13 +1077,17 @@ void ImapRun::doSend()
                 sendDone(error);
             }
         };
+        connect(patience, &QTimer::timeout, this, [end] {
+            end(QStringLiteral("no answer from the server for sending"));
+        });
         connect(session, &KSmtp::Session::connectionError, this, [end](const QString &error) {
             end(error.isEmpty() ? QStringLiteral("cannot reach the server for sending") : error);
         });
-        connect(session, &KSmtp::Session::stateChanged, this, [this, session, server, raw, end, finished](KSmtp::Session::State state) {
+        connect(session, &KSmtp::Session::stateChanged, this, [this, session, server, raw, end, finished, patience, answerMs](KSmtp::Session::State state) {
             if (*finished) {
                 return;
             }
+            patience->start(answerMs);
             if (state == KSmtp::Session::NotAuthenticated) {
                 auto *login = new KSmtp::LoginJob(session);
                 login->setUserName(server.userName);
@@ -1060,6 +1111,8 @@ void ImapRun::doSend()
                 connect(send, &KJob::result, this, [end](KJob *job) {
                     end(job->error() ? (job->errorString().isEmpty() ? QStringLiteral("the server refused the message") : job->errorString()) : QString());
                 });
+                m_sending = true;
+                patience->start(SmtpSendMs);
                 send->start();
             } else if (state == KSmtp::Session::Disconnected) {
                 end(QStringLiteral("the server for sending closed the connection"));
@@ -1225,16 +1278,16 @@ void ImapRun::doMove(const QList<qint64> &uids)
     copy->setUidBased(true);
     copy->setSequenceSet(setOf(uids));
     copy->setMailBox(target.path);
-    m_uploading = true;
+    m_changing = true;
     attempt(copy, [this, copy, uids, moved](bool ok) {
         if (!ok) {
-            m_uploading = false;
+            m_changing = false;
             moved(false, {});
             return;
         }
         const KIMAP::ImapSet result = copy->resultingUids();
         expungeOnly(uids, [this, result, moved](bool) {
-            m_uploading = false;
+            m_changing = false;
             moved(true, result);
         });
     });
@@ -1242,7 +1295,10 @@ void ImapRun::doMove(const QList<qint64> &uids)
 
 void ImapRun::doExpunge(const QList<qint64> &uids)
 {
+    // Marks of other messages are taken away for a moment.
+    m_changing = true;
     expungeOnly(uids, [this](bool) {
+        m_changing = false;
         batchDone();
     });
 }

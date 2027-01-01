@@ -321,7 +321,6 @@ void IdleWatch::open(qint64 account)
             if (!step(job)) {
                 return;
             }
-            Q_EMIT reached(account);
             auto *capabilities = new KIMAP::CapabilitiesJob(m_watchers[account].session);
             connect(capabilities, &KJob::result, this, [this, account, path, step, capabilities](KJob *job) {
                 if (!step(job)) {
@@ -355,6 +354,7 @@ void IdleWatch::open(qint64 account)
                     }
                     w.messages = select->messageCount();
                     idle(account);
+                    Q_EMIT reached(account);
                 });
                 select->start();
             });

@@ -28,6 +28,7 @@
 #include <QTest>
 
 #include <csignal>
+#include <functional>
 #include <memory>
 
 using namespace Postling;
@@ -52,6 +53,7 @@ public:
         SilentLogin, // greets, but does not answer the login
         SilentLater, // answers up to the login
         Refuses, // does not take the password
+        RefusesLater, // does not list its folders
     };
     Mode mode = Works;
     int connections = 0;
@@ -59,6 +61,7 @@ public:
     int appends = 0;
     // Takes messages, but does not say so.
     bool holdAppend = false;
+    bool canIdle = true;
 
     bool start(quint16 port = 0)
     {
@@ -137,8 +140,12 @@ private:
             socket->write(tag + " NO wrong password\r\n");
             return;
         }
+        if (mode == RefusesLater && command == "LSUB") {
+            socket->write(tag + " NO broken\r\n");
+            return;
+        }
         if (command == "CAPABILITY") {
-            socket->write("* CAPABILITY IMAP4rev1 IDLE\r\n");
+            socket->write(canIdle ? "* CAPABILITY IMAP4rev1 IDLE\r\n" : "* CAPABILITY IMAP4rev1\r\n");
         } else if (command == "LIST" || command == "LSUB") {
             socket->write("* " + command + " () \"/\" INBOX\r\n* " + command + " () \"/\" Drafts\r\n");
         } else if (command == "APPEND") {
@@ -164,6 +171,78 @@ private:
     QByteArray m_appendTag;
     QPointer<QTcpSocket> m_appending;
     qint64 m_literal = 0;
+};
+
+// A server for sending.
+class FakeSmtp : public QObject
+{
+    Q_OBJECT
+
+public:
+    enum Mode {
+        Works,
+        Silent, // takes the connection and says nothing
+        Holds, // takes the message, but does not say so
+    };
+    Mode mode = Works;
+    int messages = 0;
+
+    FakeSmtp()
+    {
+        connect(&m_server, &QTcpServer::newConnection, this, &FakeSmtp::accept);
+        m_server.listen(QHostAddress::LocalHost);
+    }
+    quint16 port() const
+    {
+        return m_server.serverPort();
+    }
+    void taken()
+    {
+        if (m_last) {
+            m_last->write("250 taken\r\n");
+        }
+    }
+
+private:
+    void accept()
+    {
+        while (QTcpSocket *socket = m_server.nextPendingConnection()) {
+            socket->setParent(this);
+            m_last = socket;
+            m_data = false;
+            connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            connect(socket, &QTcpSocket::readyRead, this, [this, socket] {
+                while (socket->canReadLine()) {
+                    const QByteArray line = socket->readLine().trimmed();
+                    if (m_data) {
+                        if (line == ".") {
+                            m_data = false;
+                            ++messages;
+                            if (mode == Works) {
+                                taken();
+                            }
+                        }
+                    } else if (line.startsWith("EHLO")) {
+                        socket->write("250-here\r\n250 AUTH PLAIN\r\n");
+                    } else if (line.startsWith("AUTH")) {
+                        socket->write("235 welcome\r\n");
+                    } else if (line == "DATA") {
+                        m_data = true;
+                        socket->write("354 go on\r\n");
+                    } else {
+                        socket->write("250 fine\r\n");
+                    }
+                }
+            });
+            if (mode != Silent) {
+                socket->write("220 ready\r\n");
+            }
+        }
+    }
+
+    QTcpServer m_server;
+    QPointer<QTcpSocket> m_last;
+    bool m_data = false;
 };
 
 class FakeLull : public QObject
@@ -223,6 +302,7 @@ private:
     FakeRegistration m_registration;
     QProcess m_accountService;
     std::unique_ptr<FakeImap> m_imap;
+    std::unique_ptr<FakeSmtp> m_smtp;
     std::unique_ptr<Daemon> m_daemon;
     uint m_run = 0;
     int m_network = 0;
@@ -270,6 +350,15 @@ private:
                 {QStringLiteral("subject"), QStringLiteral("test")},
                 {QStringLiteral("text"), QStringLiteral("test")}};
     }
+    // Something the user did that could not go out at once.
+    void queueForWindow(const std::function<qint64()> &what)
+    {
+        const quint16 port = m_imap->port();
+        m_imap->stop();
+        QVERIFY(what() > 0);
+        QTRY_VERIFY(!m_daemon->engine->busy());
+        QVERIFY(m_imap->start(port));
+    }
     AccountState state()
     {
         return m_daemon->store.accounts().first().state;
@@ -296,11 +385,12 @@ private Q_SLOTS:
         cleanup(); // not called after an init() that failed
         m_imap = std::make_unique<FakeImap>();
         QVERIFY(m_imap->start());
+        m_smtp = std::make_unique<FakeSmtp>();
         QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
         env.insert(QStringLiteral("POSTLING_PASSWORD"), QStringLiteral("secret"));
         m_accountService.setProcessEnvironment(env);
         m_accountService.setProcessChannelMode(QProcess::ForwardedChannels);
-        m_accountService.start(QStringLiteral(FAKEACCOUNTS), {QStringLiteral("--imap-port"), QString::number(m_imap->port())});
+        m_accountService.start(QStringLiteral(FAKEACCOUNTS), {QStringLiteral("--imap-port"), QString::number(m_imap->port()), QStringLiteral("--smtp-port"), QString::number(m_smtp->port())});
         QVERIFY(m_accountService.waitForStarted());
         QTRY_VERIFY(QDBusConnection::sessionBus().interface()->isServiceRegistered(QStringLiteral("org.kde.KOnlineAccounts")));
 
@@ -334,6 +424,7 @@ private Q_SLOTS:
             m_accountService.waitForFinished();
         }
         m_imap.reset();
+        m_smtp.reset();
     }
 
     void backoff()
@@ -380,7 +471,7 @@ private Q_SLOTS:
         QTest::newRow("nobody listens") << -1 << 1000 << int(AccountState::Unreachable);
         QTest::newRow("silent") << int(FakeImap::Silent) << 5500 << int(AccountState::Unreachable);
         QTest::newRow("silent at the login") << int(FakeImap::SilentLogin) << 5500 << int(AccountState::Unreachable);
-        QTest::newRow("silent after the login") << int(FakeImap::SilentLater) << Budget - 200 << int(AccountState::Unreachable);
+        QTest::newRow("silent after the login") << int(FakeImap::SilentLater) << 5500 << int(AccountState::Unreachable);
         QTest::newRow("wrong password") << int(FakeImap::Refuses) << 1000 << int(AccountState::LoginFailed);
     }
     void serverAway()
@@ -435,7 +526,7 @@ private Q_SLOTS:
         server.socketType = QStringLiteral("Plain");
         server.userName = server.password = QStringLiteral("nobody");
         SyncPolicy policy;
-        policy.connectMs = 5000;
+        policy.answerMs = 5000;
         auto *run = new ImapRun(m_daemon->store, m_daemon->store.accounts().first().id, server, policy);
         QPointer<ImapRun> guard(run);
         QSignalSpy finished(run, &ImapRun::finished);
@@ -507,20 +598,122 @@ private Q_SLOTS:
         QCOMPARE(m_imap->connections, connections);
     }
 
+    // The time of a window ends: only what it began itself ends with it.
+    void windowEndsNextToOtherWork()
+    {
+        m_imap->mode = FakeImap::SilentLater;
+        m_daemon->engine->syncAll(Engine::Why::User);
+        QTest::qWait(500);
+        QVERIFY(m_daemon->engine->busy());
+        m_daemon->engine->abort();
+        QVERIFY(m_daemon->engine->busy());
+    }
+
     // The time of a window ends while the server takes a message: it is not
     // uploaded twice.
     void uploadIsNotCut()
     {
+        queueForWindow([this] {
+            return m_daemon->engine->saveDraft(draft());
+        });
         m_imap->holdAppend = true;
-        QVERIFY(m_daemon->engine->saveDraft(draft()) > 0);
-        QTRY_COMPARE(m_imap->appends, 1);
-        m_daemon->engine->abort();
+        const qint64 ms = window(false, 1, 2000);
+        QVERIFY2(ms >= 0, "not answered");
+        QCOMPARE(m_imap->appends, 1);
         QVERIFY(m_daemon->engine->busy());
         m_imap->holdAppend = false;
         m_imap->finishAppend();
         QTRY_VERIFY(!m_daemon->engine->busy());
         QVERIFY(window() >= 0);
         QCOMPARE(m_imap->appends, 1);
+    }
+
+    // The same for a message that is being sent.
+    void sendingIsNotCut()
+    {
+        queueForWindow([this] {
+            return m_daemon->engine->send(draft());
+        });
+        m_smtp->mode = FakeSmtp::Holds;
+        const qint64 ms = window(false, 1, 2000);
+        QVERIFY2(ms >= 0, "not answered");
+        QCOMPARE(m_smtp->messages, 1);
+        QVERIFY(m_daemon->engine->busy());
+        m_smtp->taken();
+        QTRY_VERIFY(!m_daemon->engine->busy());
+        QVERIFY(window() >= 0);
+        QCOMPARE(m_smtp->messages, 1);
+    }
+
+    // The connection for receiving ends while the message goes out: it is not
+    // sent again.
+    void connectionLostWhileSending()
+    {
+        m_smtp->mode = FakeSmtp::Holds;
+        QVERIFY(m_daemon->engine->send(draft()) > 0);
+        QTRY_COMPARE(m_smtp->messages, 1);
+        m_imap->drop();
+        QTest::qWait(300);
+        m_smtp->taken();
+        QTRY_VERIFY(!m_daemon->engine->busy());
+        m_smtp->mode = FakeSmtp::Works;
+        QVERIFY(window() >= 0);
+        QCOMPARE(m_smtp->messages, 1);
+        QCOMPARE(state(), AccountState::Ok);
+    }
+
+    // The server for sending is silent: it has as long as any other, and new
+    // mail is fetched all the same.
+    void sendingServerSilent()
+    {
+        queueForWindow([this] {
+            return m_daemon->engine->send(draft());
+        });
+        m_smtp->mode = FakeSmtp::Silent;
+        const int selects = m_imap->selects;
+        const qint64 ms = window(false, 1, 15000);
+        QVERIFY2(ms >= 0 && ms < 6000, qPrintable(QString::number(ms)));
+        QVERIFY(!m_daemon->engine->busy());
+        QVERIFY(m_imap->selects > selects);
+        m_smtp->mode = FakeSmtp::Works;
+        QVERIFY(window() >= 0);
+        QCOMPARE(m_smtp->messages, 1);
+    }
+
+    // The system slept while the server had the message, and its answer is
+    // lost: the account does not wait for it for ever.
+    void sendingBeforeSleep()
+    {
+        m_smtp->mode = FakeSmtp::Holds;
+        QVERIFY(m_daemon->engine->send(draft()) > 0);
+        QTRY_COMPARE(m_smtp->messages, 1);
+        m_slept += 60000;
+        const qint64 ms = window(false, 1, 15000);
+        QVERIFY2(ms >= 0 && ms < 5500, qPrintable(QString::number(ms)));
+        QVERIFY(!m_daemon->engine->busy());
+        const int selects = m_imap->selects;
+        m_smtp->mode = FakeSmtp::Works;
+        QVERIFY(window() >= 0);
+        QVERIFY(m_imap->selects > selects);
+        QCOMPARE(state(), AccountState::Ok);
+    }
+
+    // A server that cannot tell about changes, and a folder that cannot be
+    // opened: the two do not keep each other going.
+    void noIdleAndBrokenFolder()
+    {
+        m_imap->canIdle = false;
+        m_imap->mode = FakeImap::RefusesLater;
+        m_daemon->watch = std::make_unique<IdleWatch>(m_daemon->store, *m_daemon->accounts, QDBusConnection::sessionBus(), QDBusConnection::sessionBus());
+        QObject::connect(m_daemon->watch.get(), &IdleWatch::reached, m_daemon->engine.get(), &Engine::reached);
+        QObject::connect(m_daemon->watch.get(), &IdleWatch::changed, m_daemon->engine.get(), &Engine::hint);
+        QObject::connect(m_daemon->engine.get(), &Engine::foldersChanged, m_daemon->watch.get(), &IdleWatch::update);
+        m_daemon->engine->syncAll(Engine::Why::User);
+        QTest::qWait(2000);
+        QVERIFY(!m_daemon->engine->busy());
+        const int connections = m_imap->connections;
+        QTest::qWait(1500);
+        QCOMPARE(m_imap->connections, connections);
     }
 
     // After a sleep nobody waits for the answer to an upload any more.
