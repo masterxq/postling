@@ -50,7 +50,7 @@ constexpr int SilenceMs = 5000;
 constexpr int SmtpAnswerMs = 40000;
 // ... and while it has the message: a large one takes its time, and it may
 // check it before it answers.
-constexpr int SmtpSendMs = 10 * 60 * 1000;
+constexpr int SmtpSendMs = 30 * 60 * 1000;
 
 FolderRole roleFromFlags(const QList<QByteArray> &flags)
 {

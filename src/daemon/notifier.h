@@ -49,6 +49,8 @@ private:
     QHash<qint64, QPointer<KNotification>> m_shown;
     QPointer<KNotification> m_summary;
     KPeople::PersonsModel *m_people = nullptr;
+    // What the user was told about messages that are not sent yet.
+    QHash<qint64, QString> m_sendErrors;
 };
 
 }

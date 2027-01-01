@@ -26,6 +26,7 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 
 #include <csignal>
 #include <functional>
@@ -53,7 +54,7 @@ public:
         SilentLogin, // greets, but does not answer the login
         SilentLater, // answers up to the login
         Refuses, // does not take the password
-        RefusesLater, // does not list its folders
+        RefusesFolder, // does not open its folders
     };
     Mode mode = Works;
     int connections = 0;
@@ -62,6 +63,7 @@ public:
     // Takes messages, but does not say so.
     bool holdAppend = false;
     bool canIdle = true;
+    int loginDelay = 0;
 
     bool start(quint16 port = 0)
     {
@@ -140,8 +142,14 @@ private:
             socket->write(tag + " NO wrong password\r\n");
             return;
         }
-        if (mode == RefusesLater && command == "LSUB") {
+        if (mode == RefusesFolder && (command == "SELECT" || command == "EXAMINE")) {
             socket->write(tag + " NO broken\r\n");
+            return;
+        }
+        if (login && loginDelay > 0) {
+            QTimer::singleShot(loginDelay, socket, [socket, tag] {
+                socket->write(tag + " OK done\r\n");
+            });
             return;
         }
         if (command == "CAPABILITY") {
@@ -628,6 +636,32 @@ private Q_SLOTS:
         QCOMPARE(m_imap->appends, 1);
     }
 
+    // The user sends something while a window is at work that ends early.
+    void userActsInWindow()
+    {
+        m_imap->mode = FakeImap::SilentLater;
+        const uint id = send(false, 1, 15000);
+        QTest::qWait(1000);
+        QVERIFY(m_daemon->engine->send(draft()) > 0);
+        m_imap->mode = FakeImap::Works;
+        QTRY_VERIFY_WITH_TIMEOUT(m_registration.done.contains(id), 6000);
+        QTRY_COMPARE(m_smtp->messages, 1);
+    }
+
+    // The display is on again after a sleep, and a message was on its way.
+    void sendingBeforeSleepAndDisplayOn()
+    {
+        m_smtp->mode = FakeSmtp::Holds;
+        QVERIFY(m_daemon->engine->send(draft()) > 0);
+        QTRY_COMPARE(m_smtp->messages, 1);
+        m_slept += 60000;
+        m_daemon->engine->reached(m_daemon->store.accounts().first().id);
+        m_smtp->mode = FakeSmtp::Works;
+        QTRY_COMPARE_WITH_TIMEOUT(m_smtp->messages, 2, 6500);
+        QTRY_VERIFY(!m_daemon->engine->busy());
+        QCOMPARE(state(), AccountState::Ok);
+    }
+
     // The same for a message that is being sent.
     void sendingIsNotCut()
     {
@@ -703,11 +737,12 @@ private Q_SLOTS:
     void noIdleAndBrokenFolder()
     {
         m_imap->canIdle = false;
-        m_imap->mode = FakeImap::RefusesLater;
+        m_imap->mode = FakeImap::RefusesFolder;
         m_daemon->watch = std::make_unique<IdleWatch>(m_daemon->store, *m_daemon->accounts, QDBusConnection::sessionBus(), QDBusConnection::sessionBus());
         QObject::connect(m_daemon->watch.get(), &IdleWatch::reached, m_daemon->engine.get(), &Engine::reached);
         QObject::connect(m_daemon->watch.get(), &IdleWatch::changed, m_daemon->engine.get(), &Engine::hint);
         QObject::connect(m_daemon->engine.get(), &Engine::foldersChanged, m_daemon->watch.get(), &IdleWatch::update);
+        m_imap->loginDelay = 50;
         m_daemon->engine->syncAll(Engine::Why::User);
         QTest::qWait(2000);
         QVERIFY(!m_daemon->engine->busy());

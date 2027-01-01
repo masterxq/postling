@@ -34,6 +34,9 @@ const QString Properties = QStringLiteral("org.freedesktop.DBus.Properties");
 // How long a server has for each answer while the display is off. Who does
 // not make it gets a new connection in the next window.
 constexpr int DarkAnswerMs = 5000;
+// KIMAP tells about a text only when all of it is there: longer ones could
+// take more than that on a slow connection, and wait for the display.
+constexpr qint64 DarkTextBytes = 64 * 1024;
 
 qint64 clockMs(clockid_t clock)
 {
@@ -147,8 +150,14 @@ void Engine::hint(qint64 account)
 
 void Engine::reached(qint64 account)
 {
+    const bool cut = interrupted();
+    if (cut) {
+        // The display is on again, and there is a network: what the sleep
+        // interrupted is not waited for.
+        abort(true);
+    }
     const bool failing = m_backoff.remove(account);
-    if (failing || m_behind.contains(account)) {
+    if (failing || cut || m_behind.contains(account)) {
         hint(account);
     }
 }
@@ -249,7 +258,10 @@ void Engine::start(qint64 account, Why why, qint64 deadline, qint64 folder, bool
         }
         SyncPolicy p = policy(why, deadline);
         p.folder = folder;
-        p.answerMs = dark ? DarkAnswerMs : 0;
+        if (dark) {
+            p.answerMs = DarkAnswerMs;
+            p.maxTextBytes = qMin(p.maxTextBytes, DarkTextBytes);
+        }
         auto *run = new ImapRun(m_store, account, c.server, p, this);
         m_runs.insert(account, run);
         connect(run, &ImapRun::foldersChanged, this, &Engine::foldersChanged);
@@ -276,8 +288,12 @@ void Engine::start(qint64 account, Why why, qint64 deadline, qint64 folder, bool
                 m_behind.remove(account);
             }
             m_complete = m_complete && complete && state == AccountState::Ok;
+            // The user did something while a run of a window was at work, and
+            // that one ended early.
+            const bool follow = state != AccountState::Ok || run->wasCut() ? run->dark() && m_again.remove(account) : false;
             // Nobody waits for a fetch longer than a run.
-            for (const Store::Operation &o : m_store.takeFetches(account)) {
+            const QList<Store::Operation> fetches = follow ? QList<Store::Operation>() : m_store.takeFetches(account);
+            for (const Store::Operation &o : fetches) {
                 if (o.kind == OperationKind::FetchBody) {
                     Q_EMIT bodyFetched(o.message, false);
                 } else if (o.kind == OperationKind::Search) {
@@ -288,8 +304,10 @@ void Engine::start(qint64 account, Why why, qint64 deadline, qint64 folder, bool
             }
             Q_EMIT syncingChanged(account, false);
             Q_EMIT accountStateChanged(account);
-            // Queued while the run was logging out.
-            if (state == AccountState::Ok && m_again.remove(account) && m_store.hasOperations(account)) {
+            if (follow) {
+                syncAccount(account, Why::Tasks);
+            } else if (state == AccountState::Ok && m_again.remove(account) && m_store.hasOperations(account)) {
+                // Queued while the run was logging out.
                 syncAccount(account, Why::Tasks);
             } else if ((state == AccountState::Ok || !run->dark()) && m_hinted.remove(account)) {
                 // The run may have looked before the change, or hung on the
@@ -559,9 +577,12 @@ void Engine::abort(bool connectionsDead)
         if (!connectionsDead && !run->dark()) {
             continue;
         }
-        // Nothing follows it; the next look does what is queued as well.
-        m_again.remove(run->account());
+        // No other look follows it, and after a sleep the next one does what
+        // is queued as well.
         m_hinted.remove(run->account());
+        if (connectionsDead) {
+            m_again.remove(run->account());
+        }
         run->abort(connectionsDead);
     }
 }
