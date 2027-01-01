@@ -6,6 +6,7 @@
 #include "settings.h"
 
 #include <QDBusMessage>
+#include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusVariant>
@@ -17,6 +18,8 @@
 #include <QMimeDatabase>
 #include <QLoggingCategory>
 
+#include <ctime>
+
 Q_DECLARE_LOGGING_CATEGORY(POSTLING_SYNC)
 
 namespace Postling
@@ -27,6 +30,26 @@ namespace
 const QString NmService = QStringLiteral("org.freedesktop.NetworkManager");
 const QString NmPath = QStringLiteral("/org/freedesktop/NetworkManager");
 const QString Properties = QStringLiteral("org.freedesktop.DBus.Properties");
+
+// How long a server has for each answer while the display is off. Who does
+// not make it gets a new connection in the next window.
+constexpr int DarkAnswerMs = 5000;
+// KIMAP tells about a text only when all of it is there: longer ones could
+// take more than that on a slow connection, and wait for the display.
+constexpr qint64 DarkTextBytes = 64 * 1024;
+
+qint64 clockMs(clockid_t clock)
+{
+    timespec ts{};
+    clock_gettime(clock, &ts);
+    return qint64(ts.tv_sec) * 1000 + ts.tv_nsec / 1000000;
+}
+
+// Seconds since the system was started, also those it slept.
+qint64 bootSeconds()
+{
+    return clockMs(CLOCK_BOOTTIME) / 1000;
+}
 
 // NM_METERED_YES and NM_METERED_GUESS_YES
 bool isMetered(uint value)
@@ -40,6 +63,9 @@ Engine::Engine(Store &store, Accounts &accounts, const QDBusConnection &systemBu
     , m_store(store)
     , m_accounts(accounts)
     , m_systemBus(systemBus)
+    , m_slept([] {
+        return clockMs(CLOCK_BOOTTIME) - clockMs(CLOCK_MONOTONIC);
+    })
 {
     m_systemBus.connect(NmService, NmPath, Properties, QStringLiteral("PropertiesChanged"), this, SLOT(onNetworkProperties(QString, QVariantMap, QStringList)));
     QDBusMessage get = QDBusMessage::createMethodCall(NmService, NmPath, Properties, QStringLiteral("Get"));
@@ -56,7 +82,13 @@ Engine::Engine(Store &store, Accounts &accounts, const QDBusConnection &systemBu
     connect(&m_accounts, &Accounts::accountAdded, this, [this](qint64 account) {
         syncAccount(account, Why::User);
     });
+    connect(&m_accounts, &Accounts::accountChanged, this, [this](qint64 account) {
+        // Perhaps with the right server or password now.
+        m_backoff.remove(account);
+    });
     connect(&m_accounts, &Accounts::accountRemoved, this, [this](qint64 account) {
+        m_backoff.remove(account);
+        m_behind.remove(account);
         if (ImapRun *run = m_runs.value(account)) {
             run->stop();
         }
@@ -65,8 +97,17 @@ Engine::Engine(Store &store, Accounts &accounts, const QDBusConnection &systemBu
 
 void Engine::onNetworkProperties(const QString &interface, const QVariantMap &changed, const QStringList &)
 {
-    if (interface == NmService && changed.contains(QStringLiteral("Metered"))) {
+    if (interface != NmService) {
+        return;
+    }
+    if (changed.contains(QStringLiteral("Metered"))) {
         m_metered = isMetered(changed.value(QStringLiteral("Metered")).toUInt());
+    }
+    const QString primary = changed.value(QStringLiteral("PrimaryConnection")).value<QDBusObjectPath>().path();
+    if (primary.size() > 1) {
+        // Whoever refused the login may have been a portal of that network.
+        m_backoff.clear();
+        Q_EMIT networkChanged();
     }
 }
 
@@ -107,18 +148,83 @@ void Engine::hint(qint64 account)
     }
 }
 
-void Engine::syncAll(Why why, qint64 deadline)
+void Engine::reached(qint64 account)
 {
-    const QList<Store::Account> accounts = m_store.accounts();
-    for (const Store::Account &a : accounts) {
-        syncAccount(a.id, why, deadline);
+    const bool cut = interrupted();
+    if (cut) {
+        // The display is on again, and there is a network: what the sleep
+        // interrupted is not waited for.
+        abort(true);
     }
-    if (accounts.isEmpty()) {
-        checkIdle();
+    const bool failing = m_backoff.remove(account);
+    if (failing || cut || m_behind.contains(account)) {
+        hint(account);
     }
 }
 
+void Engine::missed()
+{
+    const QList<Store::Account> accounts = m_store.accounts();
+    for (const Store::Account &a : accounts) {
+        m_behind.insert(a.id);
+    }
+}
+
+void Engine::syncAll(Why why, qint64 deadline)
+{
+    startAll(why, deadline, false, [](qint64) {
+        return true;
+    });
+}
+
+bool Engine::interrupted() const
+{
+    // The two clocks are not read at the same moment.
+    return busy() && m_slept() - m_sleptAtStart > 100;
+}
+
+void Engine::syncDark(qint64 deadline)
+{
+    // What was still going on when the system fell asleep has a dead
+    // connection by now and would only be in the way.
+    ++m_pending; // not idle in between
+    abort(true);
+    --m_pending;
+    const qint64 now = bootSeconds();
+    startAll(Why::Background, deadline, true, [this, now](qint64 account) {
+        const Backoff backoff = m_backoff.value(account);
+        if (backoff.due(now)) {
+            return true;
+        }
+        m_behind.insert(account);
+        qCInfo(POSTLING_SYNC) << "account" << account << "left alone after" << backoff.failures() << "refused logins, tried every" << backoff.pauseS() / 60 << "min";
+        return false;
+    });
+}
+
+void Engine::startAll(Why why, qint64 deadline, bool dark, const std::function<bool(qint64)> &wanted)
+{
+    if (!busy()) {
+        m_complete = true;
+    }
+    // Not idle before all are started, also when one fails at once.
+    ++m_pending;
+    const QList<Store::Account> accounts = m_store.accounts();
+    for (const Store::Account &a : accounts) {
+        if (wanted(a.id)) {
+            start(a.id, why, deadline, 0, dark);
+        }
+    }
+    --m_pending;
+    checkIdle();
+}
+
 void Engine::syncAccount(qint64 account, Why why, qint64 deadline, qint64 folder)
+{
+    start(account, why, deadline, folder, false);
+}
+
+void Engine::start(qint64 account, Why why, qint64 deadline, qint64 folder, bool dark)
 {
     if (m_runs.contains(account)) {
         return;
@@ -126,11 +232,21 @@ void Engine::syncAccount(qint64 account, Why why, qint64 deadline, qint64 folder
     if (!busy()) {
         m_complete = true;
     }
+    m_sleptAtStart = m_slept();
     ++m_pending;
-    m_accounts.credentials(account, Accounts::Protocol::Imap, [this, account, why, deadline, folder](const Accounts::Credentials &c) {
+    m_accounts.credentials(account, Accounts::Protocol::Imap, [this, account, why, deadline, folder, dark](const Accounts::Credentials &c) {
         --m_pending;
+        if (dark && deadline && QDateTime::currentMSecsSinceEpoch() >= deadline) {
+            // The answer took all the time there was, the system may be
+            // about to sleep.
+            m_behind.insert(account);
+            m_complete = false;
+            checkIdle();
+            return;
+        }
         if (c.error != Accounts::Credentials::Error::None) {
             const bool denied = c.error == Accounts::Credentials::Error::AccessDenied;
+            m_behind.insert(account);
             m_store.setAccountState(account, denied ? AccountState::AccessDenied : AccountState::Failed, c.message);
             Q_EMIT accountStateChanged(account);
             checkIdle();
@@ -142,6 +258,10 @@ void Engine::syncAccount(qint64 account, Why why, qint64 deadline, qint64 folder
         }
         SyncPolicy p = policy(why, deadline);
         p.folder = folder;
+        if (dark) {
+            p.answerMs = DarkAnswerMs;
+            p.maxTextBytes = qMin(p.maxTextBytes, DarkTextBytes);
+        }
         auto *run = new ImapRun(m_store, account, c.server, p, this);
         m_runs.insert(account, run);
         connect(run, &ImapRun::foldersChanged, this, &Engine::foldersChanged);
@@ -155,11 +275,25 @@ void Engine::syncAccount(qint64 account, Why why, qint64 deadline, qint64 folder
                 answer(c.error == Accounts::Credentials::Error::None, c.server, c.message);
             });
         });
-        connect(run, &ImapRun::finished, this, [this, account](AccountState state, const QString &, bool complete) {
+        connect(run, &ImapRun::finished, this, [this, account, run, tasksOnly = p.tasksOnly](AccountState state, const QString &, bool complete) {
             m_runs.remove(account);
+            if (state == AccountState::Ok) {
+                m_backoff.remove(account);
+            } else if (state == AccountState::LoginFailed) {
+                m_backoff[account].failed(bootSeconds());
+            }
+            if (state != AccountState::Ok || run->wasCut()) {
+                m_behind.insert(account);
+            } else if (!tasksOnly) {
+                m_behind.remove(account);
+            }
             m_complete = m_complete && complete && state == AccountState::Ok;
+            // The user did something while a run of a window was at work, and
+            // that one ended early.
+            const bool follow = state != AccountState::Ok || run->wasCut() ? run->dark() && m_again.remove(account) : false;
             // Nobody waits for a fetch longer than a run.
-            for (const Store::Operation &o : m_store.takeFetches(account)) {
+            const QList<Store::Operation> fetches = follow ? QList<Store::Operation>() : m_store.takeFetches(account);
+            for (const Store::Operation &o : fetches) {
                 if (o.kind == OperationKind::FetchBody) {
                     Q_EMIT bodyFetched(o.message, false);
                 } else if (o.kind == OperationKind::Search) {
@@ -170,11 +304,14 @@ void Engine::syncAccount(qint64 account, Why why, qint64 deadline, qint64 folder
             }
             Q_EMIT syncingChanged(account, false);
             Q_EMIT accountStateChanged(account);
-            // Queued while the run was logging out.
-            if (state == AccountState::Ok && m_again.remove(account) && m_store.hasOperations(account)) {
+            if (follow) {
                 syncAccount(account, Why::Tasks);
-            } else if (state == AccountState::Ok && m_hinted.remove(account)) {
-                // The run may have looked before the change.
+            } else if (state == AccountState::Ok && m_again.remove(account) && m_store.hasOperations(account)) {
+                // Queued while the run was logging out.
+                syncAccount(account, Why::Tasks);
+            } else if ((state == AccountState::Ok || !run->dark()) && m_hinted.remove(account)) {
+                // The run may have looked before the change, or hung on the
+                // network before this one.
                 syncAccount(account, Why::Background);
             }
             checkIdle();
@@ -432,6 +569,24 @@ void Engine::stopAll()
     }
 }
 
+void Engine::abort(bool connectionsDead)
+{
+    // A run that ends leaves m_runs.
+    const QList<ImapRun *> runs = m_runs.values();
+    for (ImapRun *run : runs) {
+        if (!connectionsDead && !run->dark()) {
+            continue;
+        }
+        // No other look follows it, and after a sleep the next one does what
+        // is queued as well.
+        m_hinted.remove(run->account());
+        if (connectionsDead) {
+            m_again.remove(run->account());
+        }
+        run->abort(connectionsDead);
+    }
+}
+
 void Engine::trimStorage()
 {
     // Texts fetched in this run are not thrown out again at once: the
@@ -478,12 +633,13 @@ void Engine::trimStorage()
 void Engine::checkIdle()
 {
     if (!busy()) {
+        Q_EMIT idle(m_complete);
+        // Nobody waits for this.
         const qint64 now = QDateTime::currentSecsSinceEpoch();
         if (now - m_lastTrim > 3600) {
             m_lastTrim = now;
             trimStorage();
         }
-        Q_EMIT idle(m_complete);
     }
 }
 

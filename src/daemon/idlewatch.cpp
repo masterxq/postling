@@ -34,6 +34,8 @@ constexpr uint Suspending = 2;
 constexpr int RenewMs = 24 * 60 * 1000;
 // Several changes at once are one hint.
 constexpr int HintMs = 2000;
+// A new network gets this long to settle.
+constexpr int SettleMs = 2000;
 
 int retryMs(int failures)
 {
@@ -187,15 +189,9 @@ void IdleWatch::close(qint64 account)
     }
 }
 
-void IdleWatch::failed(qint64 account, const QString &why)
+void IdleWatch::drop(Watcher &w)
 {
-    const auto it = m_watchers.find(account);
-    if (it == m_watchers.end()) {
-        return;
-    }
-    Watcher &w = *it;
     ++w.generation;
-    ++w.failures;
     w.connecting = false;
     w.idle = nullptr;
     w.renew->stop();
@@ -205,6 +201,30 @@ void IdleWatch::failed(qint64 account, const QString &why)
         w.session->deleteLater();
         w.session = nullptr;
     }
+}
+
+void IdleWatch::networkChanged()
+{
+    if (!m_wanted) {
+        return;
+    }
+    for (Watcher &w : m_watchers) {
+        // The number of messages stays: what came in between is noticed.
+        drop(w);
+        w.failures = 0;
+        w.retry->start(SettleMs);
+    }
+}
+
+void IdleWatch::failed(qint64 account, const QString &why)
+{
+    const auto it = m_watchers.find(account);
+    if (it == m_watchers.end()) {
+        return;
+    }
+    Watcher &w = *it;
+    drop(w);
+    ++w.failures;
     qCInfo(POSTLING_SYNC) << "account" << account << "cannot wait for changes:" << why << "- again in" << retryMs(w.failures) / 60000 << "min";
     w.retry->start(retryMs(w.failures));
 }
@@ -334,6 +354,7 @@ void IdleWatch::open(qint64 account)
                     }
                     w.messages = select->messageCount();
                     idle(account);
+                    Q_EMIT reached(account);
                 });
                 select->start();
             });

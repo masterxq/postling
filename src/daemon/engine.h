@@ -4,12 +4,15 @@
 #pragma once
 
 #include "accounts.h"
+#include "backoff.h"
 #include "imaprun.h"
 
 #include <QDBusConnection>
 #include <QHash>
 #include <QObject>
 #include <QSet>
+
+#include <functional>
 
 namespace Postling
 {
@@ -37,6 +40,15 @@ public:
 
     // deadline: milliseconds since the epoch, 0 for none.
     void syncAll(Why why, qint64 deadline = 0);
+    // A look in the background while the display is off, where every second
+    // the system is awake counts: a server that does not answer is given up
+    // soon, and an account whose login is refused is tried less often. Runs
+    // still going on are given up for it: only when the system slept since
+    // they began. Always answered by idle().
+    void syncDark(qint64 deadline);
+    // There was no look at the accounts although it was time for one: for
+    // reached().
+    void missed();
     void syncAccount(qint64 account, Why why, qint64 deadline = 0, qint64 folder = 0);
     // The user opened the folder: brings it up to date, also when it is
     // not synchronised in the background (trash, spam).
@@ -67,9 +79,22 @@ public:
     // The server said that something changed in the inbox of the account:
     // a look as in the background, after the run that is going on if any.
     void hint(qint64 account);
+    // Somebody else got through to the server of the account: catches up if
+    // the runs could not.
+    void reached(qint64 account);
 
     // Lets the runs end after their current step.
     void stopAll();
+    // Ends the runs of syncDark() now, or all if their connections are dead
+    // (but see ImapRun::abort()).
+    void abort(bool connectionsDead = false);
+    // The system slept since the runs that are going on began.
+    bool interrupted() const;
+    // For tests: how long the system slept so far, in milliseconds.
+    void setSleptClock(std::function<qint64()> slept)
+    {
+        m_slept = std::move(slept);
+    }
     bool busy() const
     {
         return !m_runs.isEmpty() || m_pending > 0;
@@ -95,11 +120,16 @@ Q_SIGNALS:
     void searchDone(qint64 folder, const QString &text, const QList<qint64> &rows);
     // No run is left. complete: no account has more to fetch.
     void idle(bool complete);
+    // The system uses another connection than before.
+    void networkChanged();
 
 private Q_SLOTS:
     void onNetworkProperties(const QString &interface, const QVariantMap &changed, const QStringList &invalidated);
 
 private:
+    // Starts the runs of all accounts that `wanted` is true for.
+    void startAll(Why why, qint64 deadline, bool dark, const std::function<bool(qint64)> &wanted);
+    void start(qint64 account, Why why, qint64 deadline, qint64 folder, bool dark);
     SyncPolicy policy(Why why, qint64 deadline) const;
     void checkIdle();
     // Keeps texts and attachments within the space the settings give them.
@@ -118,6 +148,12 @@ private:
     bool m_metered = false;
     QSet<qint64> m_again;
     QSet<qint64> m_hinted;
+    QHash<qint64, Backoff> m_backoff;
+    std::function<qint64()> m_slept;
+    // m_slept() when the last run began.
+    qint64 m_sleptAtStart = 0;
+    // Accounts the last look in the background did not (fully) get to.
+    QSet<qint64> m_behind;
     qint64 m_lastTrim = 0;
 };
 

@@ -38,7 +38,11 @@ Notifier::Notifier(Store &store, Engine &engine, QObject *parent)
         withdrawRead();
     });
     connect(&m_engine, &Engine::sent, this, [this](qint64 message, const QString &error) {
-        if (!error.isEmpty()) {
+        // It is tried again and again, but told once.
+        if (error.isEmpty()) {
+            m_sendErrors.remove(message);
+        } else if (m_sendErrors.value(message) != error) {
+            m_sendErrors.insert(message, error);
             sendFailed(message, error);
         }
     });

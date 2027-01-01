@@ -5,8 +5,11 @@
 
 #include "store.h"
 
+#include <QElapsedTimer>
 #include <QObject>
+#include <QPointer>
 #include <QSet>
+#include <QTimer>
 
 #include <functional>
 
@@ -52,6 +55,9 @@ struct SyncPolicy {
     // Stop starting new work after this time (milliseconds since the epoch);
     // 0: no limit.
     qint64 deadline = 0;
+    // A run while the display is off: a server has this long (milliseconds)
+    // for each of its answers; 0: as long as KIMAP waits for any answer.
+    int answerMs = 0;
 };
 
 /*
@@ -78,6 +84,21 @@ public:
     void start();
     // Ends the run after the current step.
     void stop();
+    // Ends the run now, whatever the server does. Only a message that is
+    // being sent, uploaded, copied or removed is waited for: cut off, it might
+    // go out or lie on the server twice. connectionDead: the system slept in
+    // between, the answer will hardly come any more.
+    void abort(bool connectionDead = false);
+    // See SyncPolicy::answerMs.
+    bool dark() const
+    {
+        return m_policy.answerMs > 0;
+    }
+    // The time was up before the run could look at every folder.
+    bool wasCut() const
+    {
+        return m_cut;
+    }
     qint64 account() const
     {
         return m_account;
@@ -104,6 +125,12 @@ private:
 
     using Done = std::function<void(bool)>;
 
+    // From here on the server owes an answer to this job.
+    void expect(KJob *job);
+    // It came.
+    void heard();
+    // No answer came in time.
+    void giveUp();
     void then(KJob *job, Next next);
     // Like then(), but a refusal of the server is not the end of the run.
     void attempt(KJob *job, Done done);
@@ -127,6 +154,8 @@ private:
     void fetchBodiesOf(const QList<Store::BodyRequest> &group, Done done);
     void fail(AccountState state, const QString &error);
     void finish();
+    // Emits finished(), once.
+    void over(AccountState state, const QString &error, bool complete);
     bool outOfTime() const;
 
     void login();
@@ -152,6 +181,18 @@ private:
     bool m_stop = false;
     bool m_complete = true;
     bool m_cut = false;
+    bool m_over = false;
+    // The server is changing something that must not be cut in two, and the
+    // one for sending is taking a message: see abort().
+    bool m_changing = false;
+    bool m_sending = false;
+    // The connection was lost meanwhile.
+    bool m_lost = false;
+    QPointer<QTimer> m_sendPatience;
+    // For answerMs, and for the answer to the logout.
+    QTimer m_patience;
+    // Since the server last answered something after the login.
+    QElapsedTimer m_heard;
 
     // The queue: the operations at work, the folder selected for writing,
     // the folders that changed on the server.

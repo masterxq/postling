@@ -56,6 +56,8 @@ int main(int argc, char **argv)
     Service service(store, accounts, engine);
     IdleWatch watch(store, accounts, QDBusConnection::sessionBus(), QDBusConnection::systemBus());
     QObject::connect(&watch, &IdleWatch::changed, &engine, &Engine::hint);
+    QObject::connect(&watch, &IdleWatch::reached, &engine, &Engine::reached);
+    QObject::connect(&engine, &Engine::networkChanged, &watch, &IdleWatch::networkChanged);
     QObject::connect(&engine, &Engine::foldersChanged, &watch, &IdleWatch::update);
     if (!service.start()) {
         return 1;

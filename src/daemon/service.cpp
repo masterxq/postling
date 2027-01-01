@@ -20,6 +20,10 @@ namespace
 constexpr int IntervalS = 15 * 60;
 // Time kept of a run's budget for logging out and writing.
 constexpr int MarginMs = 1500;
+#ifdef TUXLING
+// The answer to lull is sent this long before the budget ends.
+constexpr int AnswerMs = 400;
+#endif
 }
 
 Service::Service(Store &store, Accounts &accounts, Engine &engine, QObject *parent)
@@ -49,30 +53,24 @@ Service::Service(Store &store, Accounts &accounts, Engine &engine, QObject *pare
     options.workMs = 4000;
     options.name = QStringLiteral("mail");
     m_lull = new Lull::Client(options, this);
-    connect(m_lull, &Lull::Client::run, this, [this](const Lull::Run &run) {
-        if (m_inRun || run.network == 0 || m_engine.busy()) {
-            // Nothing to do without a network; a run that is still at work
-            // answers for itself.
-            if (!m_inRun) {
-                m_lull->done(run);
-            }
-            return;
+    connect(m_lull, &Lull::Client::run, this, &Service::windowRun);
+    connect(&m_engine, &Engine::idle, this, &Service::windowDone);
+    m_limit = new QTimer(this);
+    m_limit->setSingleShot(true);
+    m_limit->setTimerType(Qt::PreciseTimer);
+    connect(m_limit, &QTimer::timeout, this, [this] {
+        // With the display on the work may go on, only lull does not wait
+        // for it.
+        if (!m_run.awake) {
+            m_engine.abort();
         }
-        m_inRun = true;
-        m_run = run;
-        background(run.budgetMs ? QDateTime::currentMSecsSinceEpoch() + qMax<qint64>(1000, qint64(run.budgetMs) - MarginMs) : 0);
-    });
-    connect(&m_engine, &Engine::idle, this, [this] {
-        if (m_inRun) {
-            m_inRun = false;
-            m_lull->done(m_run);
-        }
+        windowDone();
     });
 #else
     m_timer = new QTimer(this);
     m_timer->setInterval(IntervalS * 1000);
     connect(m_timer, &QTimer::timeout, this, [this] {
-        background(0);
+        m_engine.syncAll(Engine::Why::Background);
     });
     m_timer->start();
 #endif
@@ -92,15 +90,56 @@ bool Service::start()
     // The accounts are listed asynchronously; look at the servers once the
     // list had time to arrive.
     QTimer::singleShot(3000, this, [this] {
-        background(0);
+        m_engine.syncAll(Engine::Why::Background);
     });
     return true;
 }
 
-void Service::background(qint64 deadline)
+#ifdef TUXLING
+void Service::windowRun(const Lull::Run &run)
 {
-    m_engine.syncAll(Engine::Why::Background, deadline);
+    // A run of the client's own timer knows nothing about the network.
+    if (!run.fallback && run.network == 0) {
+        m_engine.missed();
+        m_lull->done(run);
+        return;
+    }
+    const bool dark = !run.awake && !run.fallback;
+    if (m_engine.busy() && !(dark && (m_inRun || m_engine.interrupted()))) {
+        // Somebody looks already, or the user started something before the
+        // display went off; that work goes on and does not need the window.
+        if (dark) {
+            m_engine.missed();
+        }
+        m_lull->done(run);
+        return;
+    }
+    // If the last run is still there, lull has given it up: the system went
+    // to sleep in the middle of it. This one takes its place.
+    m_run = run;
+    m_inRun = true;
+    if (run.budgetMs) {
+        m_limit->start(qMax(500, int(run.budgetMs) - AnswerMs));
+    } else {
+        m_limit->stop();
+    }
+    const qint64 deadline = run.budgetMs ? QDateTime::currentMSecsSinceEpoch() + qMax<qint64>(1000, qint64(run.budgetMs) - MarginMs) : 0;
+    if (dark) {
+        m_engine.syncDark(deadline);
+    } else {
+        m_engine.syncAll(Engine::Why::Background, deadline);
+    }
 }
+
+void Service::windowDone()
+{
+    if (m_inRun) {
+        m_inRun = false;
+        m_limit->stop();
+        m_lull->done(m_run);
+    }
+}
+#endif
 
 void Service::Sync()
 {
