@@ -26,8 +26,9 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
-#include <QSaveFile>
 #include <QLoggingCategory>
+#include <QPointer>
+#include <QSaveFile>
 
 #include <memory>
 
@@ -148,7 +149,9 @@ ImapRun::ImapRun(Store &store, qint64 account, const Server &server, const SyncP
     , m_policy(policy)
 {
     m_patience.setSingleShot(true);
-    connect(&m_patience, &QTimer::timeout, this, &ImapRun::abort);
+    connect(&m_patience, &QTimer::timeout, this, [this] {
+        abort();
+    });
 }
 
 ImapRun::~ImapRun()
@@ -158,7 +161,6 @@ ImapRun::~ImapRun()
 
 void ImapRun::start()
 {
-    m_started.start();
     login();
 }
 
@@ -167,10 +169,10 @@ void ImapRun::stop()
     m_stop = true;
 }
 
-void ImapRun::abort()
+void ImapRun::abort(bool connectionDead)
 {
     m_stop = true;
-    if (m_over || m_smtpSession) {
+    if (m_over || m_smtpSession || (m_uploading && !connectionDead)) {
         return;
     }
     if (m_done) {
@@ -179,7 +181,6 @@ void ImapRun::abort()
         return;
     }
     if (!m_heard.isValid() || m_heard.hasExpired(SilenceMs)) {
-        m_hasty = !m_started.hasExpired(SilenceMs - 500);
         fail(AccountState::Unreachable, QStringLiteral("no answer from %1:%2").arg(m_server.host).arg(m_server.port));
         return;
     }
@@ -965,7 +966,9 @@ void ImapRun::doAppend()
     append->setMailBox(folder.path);
     append->setFlags(Mime::flagsToImap(m.flags));
     append->setContent(raw);
+    m_uploading = true;
     attempt(append, [this, append, op, folder](bool ok) {
+        m_uploading = false;
         if (ok) {
             m_touched.insert(folder.id);
             if (append->uid() > 0) {
@@ -995,8 +998,9 @@ void ImapRun::doSend()
         sendDone(QStringLiteral("no server for sending"));
         return;
     }
-    m_smtp([this, raw](bool ok, const Server &server, const QString &error) {
-        if (m_done) {
+    // The answer may come after this run was given up.
+    m_smtp([this, self = QPointer<ImapRun>(this), raw](bool ok, const Server &server, const QString &error) {
+        if (!self || m_done) {
             return;
         }
         if (!ok) {
@@ -1221,13 +1225,16 @@ void ImapRun::doMove(const QList<qint64> &uids)
     copy->setUidBased(true);
     copy->setSequenceSet(setOf(uids));
     copy->setMailBox(target.path);
+    m_uploading = true;
     attempt(copy, [this, copy, uids, moved](bool ok) {
         if (!ok) {
+            m_uploading = false;
             moved(false, {});
             return;
         }
         const KIMAP::ImapSet result = copy->resultingUids();
-        expungeOnly(uids, [result, moved](bool) {
+        expungeOnly(uids, [this, result, moved](bool) {
+            m_uploading = false;
             moved(true, result);
         });
     });

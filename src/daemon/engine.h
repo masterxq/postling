@@ -42,9 +42,9 @@ public:
     void syncAll(Why why, qint64 deadline = 0);
     // A look in the background while the display is off, where every second
     // the system is awake counts: a server that does not answer is given up
-    // soon, and the longer it cannot be used the less often it is tried. Runs
-    // still going on from before are given up for it. Always answered by
-    // idle().
+    // soon, and an account whose login is refused is tried less often. Runs
+    // still going on are given up for it: only when the system slept since
+    // they began. Always answered by idle().
     void syncDark(qint64 deadline);
     // There was no look at the accounts although it was time for one: for
     // reached().
@@ -86,7 +86,14 @@ public:
     // Lets the runs end after their current step.
     void stopAll();
     // Ends the runs now (but see ImapRun::abort()).
-    void abort();
+    void abort(bool connectionsDead = false);
+    // The system slept since the runs that are going on began.
+    bool interrupted() const;
+    // For tests: how long the system slept so far, in milliseconds.
+    void setSleptClock(std::function<qint64()> slept)
+    {
+        m_slept = std::move(slept);
+    }
     bool busy() const
     {
         return !m_runs.isEmpty() || m_pending > 0;
@@ -141,6 +148,9 @@ private:
     QSet<qint64> m_again;
     QSet<qint64> m_hinted;
     QHash<qint64, Backoff> m_backoff;
+    std::function<qint64()> m_slept;
+    // m_slept() when the last run began.
+    qint64 m_sleptAtStart = 0;
     // Accounts the last look in the background did not (fully) get to.
     QSet<qint64> m_behind;
     qint64 m_lastTrim = 0;

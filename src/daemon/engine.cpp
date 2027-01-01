@@ -35,12 +35,17 @@ const QString Properties = QStringLiteral("org.freedesktop.DBus.Properties");
 // display is off. Two repeated SYN packets fit in, and a slow login.
 constexpr int DarkConnectMs = 5000;
 
+qint64 clockMs(clockid_t clock)
+{
+    timespec ts{};
+    clock_gettime(clock, &ts);
+    return qint64(ts.tv_sec) * 1000 + ts.tv_nsec / 1000000;
+}
+
 // Seconds since the system was started, also those it slept.
 qint64 bootSeconds()
 {
-    timespec ts{};
-    clock_gettime(CLOCK_BOOTTIME, &ts);
-    return ts.tv_sec;
+    return clockMs(CLOCK_BOOTTIME) / 1000;
 }
 
 // NM_METERED_YES and NM_METERED_GUESS_YES
@@ -55,6 +60,9 @@ Engine::Engine(Store &store, Accounts &accounts, const QDBusConnection &systemBu
     , m_store(store)
     , m_accounts(accounts)
     , m_systemBus(systemBus)
+    , m_slept([] {
+        return clockMs(CLOCK_BOOTTIME) - clockMs(CLOCK_MONOTONIC);
+    })
 {
     m_systemBus.connect(NmService, NmPath, Properties, QStringLiteral("PropertiesChanged"), this, SLOT(onNetworkProperties(QString, QVariantMap, QStringList)));
     QDBusMessage get = QDBusMessage::createMethodCall(NmService, NmPath, Properties, QStringLiteral("Get"));
@@ -94,7 +102,7 @@ void Engine::onNetworkProperties(const QString &interface, const QVariantMap &ch
     }
     const QString primary = changed.value(QStringLiteral("PrimaryConnection")).value<QDBusObjectPath>().path();
     if (primary.size() > 1) {
-        // What could not be reached may be reached from here.
+        // Whoever refused the login may have been a portal of that network.
         m_backoff.clear();
         Q_EMIT networkChanged();
     }
@@ -160,16 +168,19 @@ void Engine::syncAll(Why why, qint64 deadline)
     });
 }
 
+bool Engine::interrupted() const
+{
+    // The two clocks are not read at the same moment.
+    return busy() && m_slept() - m_sleptAtStart > 100;
+}
+
 void Engine::syncDark(qint64 deadline)
 {
-    // What was still going on when the display went off or the system fell
-    // asleep has a dead connection by now and would only be in the way. That
-    // says nothing about the server.
-    const QHash<qint64, Backoff> before = m_backoff;
+    // What was still going on when the system fell asleep has a dead
+    // connection by now and would only be in the way.
     ++m_pending; // not idle in between
-    abort();
+    abort(true);
     --m_pending;
-    m_backoff = before;
     const qint64 now = bootSeconds();
     startAll(Why::Background, deadline, true, [this, now](qint64 account) {
         const Backoff backoff = m_backoff.value(account);
@@ -177,7 +188,7 @@ void Engine::syncDark(qint64 deadline)
             return true;
         }
         m_behind.insert(account);
-        qCInfo(POSTLING_SYNC) << "account" << account << "left alone after" << backoff.failures() << "failures, tried every" << backoff.pauseS() / 60 << "min";
+        qCInfo(POSTLING_SYNC) << "account" << account << "left alone after" << backoff.failures() << "refused logins, tried every" << backoff.pauseS() / 60 << "min";
         return false;
     });
 }
@@ -212,6 +223,7 @@ void Engine::start(qint64 account, Why why, qint64 deadline, qint64 folder, bool
     if (!busy()) {
         m_complete = true;
     }
+    m_sleptAtStart = m_slept();
     ++m_pending;
     m_accounts.credentials(account, Accounts::Protocol::Imap, [this, account, why, deadline, folder, dark](const Accounts::Credentials &c) {
         --m_pending;
@@ -254,7 +266,7 @@ void Engine::start(qint64 account, Why why, qint64 deadline, qint64 folder, bool
             m_runs.remove(account);
             if (state == AccountState::Ok) {
                 m_backoff.remove(account);
-            } else if ((state == AccountState::Unreachable || state == AccountState::LoginFailed) && !run->wasHasty()) {
+            } else if (state == AccountState::LoginFailed) {
                 m_backoff[account].failed(bootSeconds());
             }
             if (state != AccountState::Ok || run->wasCut()) {
@@ -537,7 +549,7 @@ void Engine::stopAll()
     }
 }
 
-void Engine::abort()
+void Engine::abort(bool connectionsDead)
 {
     // Nothing follows them; the next look does what is queued as well.
     m_again.clear();
@@ -545,7 +557,7 @@ void Engine::abort()
     // A run that ends leaves m_runs.
     const QList<ImapRun *> runs = m_runs.values();
     for (ImapRun *run : runs) {
-        run->abort();
+        run->abort(connectionsDead);
     }
 }
 

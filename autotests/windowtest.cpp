@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The runs lull gives the service, with a mail server that is there, away,
-// silent or refuses: lull always gets an answer in time, and a server that
-// cannot be used is tried less and less often. lull, KOnlineAccounts,
+// silent or refuses: lull always gets an answer in time, and nothing the user
+// started is cut off. lull, KOnlineAccounts,
 // NetworkManager and the server are stand-ins; needs a session bus of its own.
 
 #include "accounts.h"
@@ -40,7 +40,7 @@ const QString LullPath = QStringLiteral("/io/github/masterxq/Lull1");
 const QString LullRegistration = QStringLiteral("/io/github/masterxq/Lull1/registration/1");
 }
 
-// An IMAP server with an empty inbox.
+// An IMAP server with two empty folders.
 class FakeImap : public QObject
 {
     Q_OBJECT
@@ -56,6 +56,9 @@ public:
     Mode mode = Works;
     int connections = 0;
     int selects = 0;
+    int appends = 0;
+    // Takes messages, but does not say so.
+    bool holdAppend = false;
 
     bool start(quint16 port = 0)
     {
@@ -80,6 +83,13 @@ public:
         return m_server.serverPort();
     }
 
+    void finishAppend()
+    {
+        if (m_appending) {
+            m_appending->write(m_appendTag + " OK done\r\n");
+        }
+    }
+
 private:
     void accept()
     {
@@ -88,8 +98,22 @@ private:
             socket->setParent(this);
             connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
             connect(socket, &QTcpSocket::readyRead, this, [this, socket] {
-                while (socket->canReadLine()) {
-                    answer(socket, socket->readLine().trimmed());
+                while (m_literal > 0 ? socket->bytesAvailable() > 0 : socket->canReadLine()) {
+                    if (m_literal > 0) {
+                        m_literal -= socket->read(m_literal).size();
+                        if (m_literal == 0) {
+                            ++appends;
+                            m_appending = socket;
+                            if (!holdAppend) {
+                                finishAppend();
+                            }
+                        }
+                        continue;
+                    }
+                    const QByteArray line = socket->readLine().trimmed();
+                    if (!line.isEmpty()) { // the end of a message
+                        answer(socket, line);
+                    }
                 }
             });
             if (mode != Silent) {
@@ -116,7 +140,12 @@ private:
         if (command == "CAPABILITY") {
             socket->write("* CAPABILITY IMAP4rev1 IDLE\r\n");
         } else if (command == "LIST" || command == "LSUB") {
-            socket->write("* " + command + " () \"/\" INBOX\r\n");
+            socket->write("* " + command + " () \"/\" INBOX\r\n* " + command + " () \"/\" Drafts\r\n");
+        } else if (command == "APPEND") {
+            m_literal = line.mid(line.lastIndexOf('{') + 1).chopped(1).toLongLong();
+            m_appendTag = tag;
+            socket->write("+ go on\r\n");
+            return;
         } else if (command == "SELECT" || command == "EXAMINE") {
             ++selects;
             socket->write("* FLAGS (\\Seen)\r\n* 0 EXISTS\r\n* 0 RECENT\r\n* OK [UIDVALIDITY 1] valid\r\n* OK [UIDNEXT 1] next\r\n");
@@ -132,6 +161,9 @@ private:
 
     QTcpServer m_server;
     QByteArray m_idleTag;
+    QByteArray m_appendTag;
+    QPointer<QTcpSocket> m_appending;
+    qint64 m_literal = 0;
 };
 
 class FakeLull : public QObject
@@ -194,6 +226,7 @@ private:
     std::unique_ptr<Daemon> m_daemon;
     uint m_run = 0;
     int m_network = 0;
+    qint64 m_slept = 0;
 
     // Sends a run and waits for its answer; returns how long that took in
     // milliseconds, -1 if there was none within the budget.
@@ -229,6 +262,13 @@ private:
         signal << QStringLiteral("org.freedesktop.NetworkManager") << QVariantMap{{QStringLiteral("PrimaryConnection"), QVariant::fromValue(path)}} << QStringList();
         m_other.send(signal);
         QTest::qWait(200);
+    }
+    QVariantMap draft()
+    {
+        return {{QStringLiteral("account"), m_daemon->store.accounts().first().id},
+                {QStringLiteral("to"), QStringLiteral("somebody@example.org")},
+                {QStringLiteral("subject"), QStringLiteral("test")},
+                {QStringLiteral("text"), QStringLiteral("test")}};
     }
     AccountState state()
     {
@@ -272,6 +312,9 @@ private Q_SLOTS:
         const QDBusConnection bus = QDBusConnection::sessionBus();
         m_daemon->accounts = std::make_unique<Accounts>(m_daemon->store, bus);
         m_daemon->engine = std::make_unique<Engine>(m_daemon->store, *m_daemon->accounts, bus);
+        m_daemon->engine->setSleptClock([this] {
+            return m_slept;
+        });
         m_daemon->service = std::make_unique<Service>(m_daemon->store, *m_daemon->accounts, *m_daemon->engine);
         // The account appears and is fetched for the first time.
         QTRY_COMPARE(m_daemon->store.accounts().size(), 1);
@@ -357,21 +400,25 @@ private Q_SLOTS:
             QCOMPARE(int(this->state()), state);
             QVERIFY(!m_daemon->engine->busy());
         }
-        // From now on it is left alone for a while.
         const int connections = m_imap->connections;
-        qint64 ms = window();
-        QVERIFY2(ms >= 0 && ms < 500, qPrintable(QString::number(ms)));
-        QCOMPARE(m_imap->connections, connections);
-
-        // It is back: noticed with the display on ...
         m_imap->mode = FakeImap::Works;
         if (mode < 0) {
             QVERIFY(m_imap->start(port));
         }
-        ms = window(true);
-        QVERIFY(ms >= 0 && ms < 2000);
+        if (mode == FakeImap::Refuses) {
+            // A password that is refused is left alone for a while, but not
+            // with the display on.
+            const qint64 ms = window();
+            QVERIFY2(ms >= 0 && ms < 500, qPrintable(QString::number(ms)));
+            QCOMPARE(m_imap->connections, connections);
+            QVERIFY(window(true) >= 0);
+        } else {
+            // A server that is back is noticed in the next window.
+            const qint64 ms = window();
+            QVERIFY2(ms >= 0 && ms < 2000, qPrintable(QString::number(ms)));
+            QCOMPARE(m_imap->connections, connections + 1);
+        }
         QCOMPARE(this->state(), AccountState::Ok);
-        // ... and in the windows from then on.
         const int selects = m_imap->selects;
         QVERIFY(window() >= 0);
         QVERIFY(m_imap->selects > selects);
@@ -403,11 +450,10 @@ private Q_SLOTS:
 
     void networkChanges()
     {
-        const quint16 port = m_imap->port();
-        m_imap->stop();
+        m_imap->mode = FakeImap::Refuses;
         QVERIFY(window() >= 0);
         QVERIFY(window() >= 0);
-        QVERIFY(m_imap->start(port));
+        m_imap->mode = FakeImap::Works;
         const int connections = m_imap->connections;
         QVERIFY(window() >= 0);
         QCOMPARE(m_imap->connections, connections);
@@ -439,10 +485,82 @@ private Q_SLOTS:
         QTest::qWait(500);
         QVERIFY(m_daemon->engine->busy());
         m_imap->mode = FakeImap::Works;
+        m_slept += 60000;
         const int selects = m_imap->selects;
         const qint64 ms = window();
         QVERIFY2(ms >= 0 && ms < 2000, qPrintable(QString::number(ms)));
         QVERIFY(m_imap->selects > selects);
+    }
+
+    // The display went off, but the system did not sleep: what the user
+    // started goes on, and the window does not wait for it.
+    void workGoesOnWithDisplayOff()
+    {
+        m_imap->mode = FakeImap::SilentLater;
+        m_daemon->engine->syncAll(Engine::Why::User);
+        QTest::qWait(500);
+        QVERIFY(m_daemon->engine->busy());
+        const int connections = m_imap->connections;
+        const qint64 ms = window();
+        QVERIFY2(ms >= 0 && ms < 500, qPrintable(QString::number(ms)));
+        QVERIFY(m_daemon->engine->busy());
+        QCOMPARE(m_imap->connections, connections);
+    }
+
+    // The time of a window ends while the server takes a message: it is not
+    // uploaded twice.
+    void uploadIsNotCut()
+    {
+        m_imap->holdAppend = true;
+        QVERIFY(m_daemon->engine->saveDraft(draft()) > 0);
+        QTRY_COMPARE(m_imap->appends, 1);
+        m_daemon->engine->abort();
+        QVERIFY(m_daemon->engine->busy());
+        m_imap->holdAppend = false;
+        m_imap->finishAppend();
+        QTRY_VERIFY(!m_daemon->engine->busy());
+        QVERIFY(window() >= 0);
+        QCOMPARE(m_imap->appends, 1);
+    }
+
+    // After a sleep nobody waits for the answer to an upload any more.
+    void uploadBeforeSleep()
+    {
+        m_imap->holdAppend = true;
+        QVERIFY(m_daemon->engine->saveDraft(draft()) > 0);
+        QTRY_COMPARE(m_imap->appends, 1);
+        m_imap->holdAppend = false;
+        m_slept += 60000;
+        const qint64 ms = window();
+        QVERIFY2(ms >= 0 && ms < 2000, qPrintable(QString::number(ms)));
+        QVERIFY(!m_daemon->engine->busy());
+        QCOMPARE(m_imap->appends, 2);
+    }
+
+    // The run is given up while it waits for the password for sending.
+    void passwordForSendingComesLate()
+    {
+        // The engine itself does not get to the message.
+        QVERIFY(::kill(pid_t(m_accountService.processId()), SIGSTOP) == 0);
+        QVERIFY(m_daemon->engine->send(draft()) > 0);
+        Server server;
+        server.host = QStringLiteral("127.0.0.1");
+        server.port = m_imap->port();
+        server.socketType = QStringLiteral("Plain");
+        server.userName = server.password = QStringLiteral("nobody");
+        auto *run = new ImapRun(m_daemon->store, m_daemon->store.accounts().first().id, server, SyncPolicy());
+        QPointer<ImapRun> guard(run);
+        ImapRun::SmtpAnswer answer;
+        run->setSmtpProvider([&answer](ImapRun::SmtpAnswer a) {
+            answer = std::move(a);
+        });
+        run->start();
+        QTRY_VERIFY(answer);
+        run->abort();
+        QTRY_VERIFY(!guard);
+        answer(true, server, QString());
+        QTest::qWait(200);
+        QVERIFY(::kill(pid_t(m_accountService.processId()), SIGCONT) == 0);
     }
 
     void accountServiceHangs()

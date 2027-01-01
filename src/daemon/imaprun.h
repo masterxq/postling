@@ -84,17 +84,14 @@ public:
     // Ends the run after the current step.
     void stop();
     // Ends the run now, whatever the server does. Only a message that is
-    // being sent is waited for: cut off, it might go out twice.
-    void abort();
+    // being sent, uploaded or copied is waited for: cut off, it might go out
+    // or lie on the server twice. connectionDead: the system slept in between,
+    // no answer to an upload will come any more.
+    void abort(bool connectionDead = false);
     // The time was up before the run could look at every folder.
     bool wasCut() const
     {
         return m_cut;
-    }
-    // The server was given up before it had a fair amount of time.
-    bool wasHasty() const
-    {
-        return m_hasty;
     }
     qint64 account() const
     {
@@ -175,10 +172,10 @@ private:
     bool m_complete = true;
     bool m_cut = false;
     bool m_over = false;
-    bool m_hasty = false;
+    // The server is taking a message: see abort().
+    bool m_uploading = false;
     // For connectMs, and for the answer to the logout.
     QTimer m_patience;
-    QElapsedTimer m_started;
     // Since the server last answered something after the login.
     QElapsedTimer m_heard;
 

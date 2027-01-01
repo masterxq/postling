@@ -21,7 +21,7 @@ Build-Depends: debhelper-compat (= 13),
  libkimap-dev (>= 26.08.2-2+pd2),
  libksmtp-dev,
  libsqlite3-dev,
- lull-dev (>= 0.2) <!pkg.postling.notuxling>,
+ lull-dev (>= 0.2.7) <!pkg.postling.notuxling>,
  dbus-daemon <!nocheck>,
  libsasl2-modules <!nocheck>,
 Standards-Version: 4.7.0

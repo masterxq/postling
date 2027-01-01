@@ -104,8 +104,12 @@ void Service::windowRun(const Lull::Run &run)
         return;
     }
     const bool dark = !run.awake && !run.fallback;
-    if (!dark && m_engine.busy()) {
-        // Somebody looks already; that work does not need the window.
+    if (m_engine.busy() && !(dark && (m_inRun || m_engine.interrupted()))) {
+        // Somebody looks already, or the user started something before the
+        // display went off; that work goes on and does not need the window.
+        if (dark) {
+            m_engine.missed();
+        }
         m_lull->done(run);
         return;
     }

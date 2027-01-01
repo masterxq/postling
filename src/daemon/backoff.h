@@ -11,10 +11,13 @@ namespace Postling
 {
 
 /*
- * How long a server that cannot be used is left alone while the system
- * sleeps: every try keeps the system awake for seconds. One failure may be
- * chance, the next window tries again; from then on the tries are half an hour
- * and then an hour apart.
+ * How long an account whose login is refused is left alone while the system
+ * sleeps: a wrong password does not heal by itself, and some servers lock an
+ * account that is tried too often. One refusal may be chance, the next window
+ * tries again; from then on the tries are half an hour and then an hour apart.
+ *
+ * Not for a server that is slow or away: it may be back any time, so every
+ * window tries it anew.
  *
  * Times are seconds of a clock that also runs in the sleep.
  */
